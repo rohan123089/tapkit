@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Tapkit</string>
+    <string name="widget_description">One-tap buttons for your NFC macros. Toggles light up while ON.</string>
+    <string name="widget_empty">No macros yet. Open Tapkit and create one.</string>
+    <string name="a11y_label">Tapkit messaging</string>
+    <string name="a11y_description">Lets Tapkit send Signal and WhatsApp messages, share WhatsApp live location, and lock the screen when one of your macros asks it to. It only receives events from Signal and WhatsApp and does nothing unless a macro is running one of those actions. Tapkit has no internet access.</string>
+</resources>

@@ -1,0 +1,12 @@
+<resources>
+    <color name="app_background">#0F0E0C</color>
+    <color name="app_surface">#1C1A17</color>
+    <color name="app_primary">#FF6A3D</color>
+    <color name="app_on_surface">#EFE9DD</color>
+
+    <color name="widget_bg">#0F0E0C</color>
+    <color name="widget_slot">#1C1A17</color>
+    <color name="widget_on">#C8F560</color>
+    <color name="widget_ink">#EFE9DD</color>
+    <color name="widget_subtle">#A79F90</color>
+</resources>

@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tapkit tag</title>
+<style>
+  :root{--paper:#EFE8DA;--card:#FBF8F2;--ink:#1C1A16;--sub:#6B6458;--hot:#E8431A;--on:#C8F560}
+  @media (prefers-color-scheme:dark){:root{--paper:#0F0E0C;--card:#1C1A17;--ink:#EFE9DD;--sub:#A79F90;--hot:#FF6A3D}}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.5 -apple-system,system-ui,sans-serif;padding:max(24px,env(safe-area-inset-top)) 20px 48px}
+  main{max-width:520px;margin:0 auto}
+  .kick{font:600 11px/1 ui-monospace,Menlo,monospace;letter-spacing:.16em;text-transform:uppercase;color:var(--sub)}
+  h1{font:700 40px/1.05 ui-serif,Georgia,serif;margin:14px 0 6px;letter-spacing:-.01em;animation:rise .5s both}
+  h1 em{font-style:normal;background:var(--on);color:#1C1A16;padding:0 .18em;border-radius:4px}
+  p{margin:8px 0}
+  .card{background:var(--card);border:2px solid var(--ink);border-radius:10px;padding:16px 18px;margin:18px 0;box-shadow:4px 4px 0 var(--ink);animation:rise .5s both}
+  .card:nth-of-type(2){animation-delay:.08s}.card:nth-of-type(3){animation-delay:.16s}
+  h2{font:700 20px/1.2 ui-serif,Georgia,serif;margin:0 0 6px}
+  .btn{display:block;text-align:center;text-decoration:none;background:var(--hot);color:#fff;font-weight:700;padding:14px 16px;border:2px solid var(--ink);border-radius:10px;box-shadow:3px 3px 0 var(--ink);margin-top:12px;transition:transform .08s,box-shadow .08s}
+  .btn:active{transform:translate(3px,3px);box-shadow:0 0 0 var(--ink)}
+  ol{padding-left:22px;margin:8px 0}li{margin:6px 0}
+  code{font:14px ui-monospace,Menlo,monospace;background:rgba(127,127,127,.18);padding:1px 6px;border-radius:4px}
+  .small{font-size:14px;color:var(--sub)}
+  .ios,.and{display:none}
+  body.ios .ios,body.and .and{display:block}
+  @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <div class="kick">Tapkit · NFC tag</div>
+  <h1>This tag runs <em id="name">a macro</em></h1>
+  <p class="small">You tapped a tag written by Tapkit. The tag only stores a link and a random code. Nothing about you is on it.</p>
+
+  <section class="card and">
+    <h2>On Android</h2>
+    <p>Install <b>Tapkit</b> and tap the tag again. The macro runs straight away, with the screen locked or not, and the same tag toggles it off on the next tap.</p>
+  </section>
+
+  <section class="card ios">
+    <h2>On iPhone</h2>
+    <p>Apple only lets a tag open a link, so there are two ways to make it do something:</p>
+    <a class="btn" id="run" href="#">Run my Shortcut “<span id="sc">…</span>”</a>
+    <p class="small">Opens the Shortcuts app and runs a shortcut with this exact name. Make one once (below).</p>
+  </section>
+
+  <section class="card">
+    <h2>Make the iPhone do it hands-free</h2>
+    <ol>
+      <li>Open <b>Shortcuts → Automation → +</b> and choose <b>NFC</b>.</li>
+      <li>Tap <b>Scan</b>, hold your phone to this tag, name it.</li>
+      <li>Pick <b>Run Immediately</b>, then add what you want: <code>Set Focus</code> (Do Not Disturb, Study…), <code>Open App</code>, <code>Start Timer</code>.</li>
+      <li>For tap-on / tap-off, add <code>Get Current Focus</code>, then <code>If</code> it is on → turn it off, <code>Otherwise</code> → turn it on.</li>
+    </ol>
+    <p class="small">The automation fires from the tag itself, so this page isn’t needed once it’s set up.</p>
+  </section>
+</main>
+<script>
+  var ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+  document.body.className = ios ? 'ios' : 'and';
+  var m = new URLSearchParams(location.search).get('m');
+  if (m) { document.getElementById('name').textContent = m; document.getElementById('sc').textContent = m;
+           document.getElementById('run').href = 'shortcuts://run-shortcut?name=' + encodeURIComponent(m); }
+  else { var b = document.getElementById('run'); if (b) b.style.display='none'; }
+</script>
+</body>
+</html>

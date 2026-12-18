@@ -1,0 +1,15 @@
+<resources>
+    <color name="ic_launcher_background">#E8431A</color>
+    <!-- Keep in step with Palette in Ui.kt. -->
+    <color name="app_background">#EFE8DA</color>
+    <color name="app_surface">#FBF8F2</color>
+    <color name="app_primary">#E8431A</color>
+    <color name="app_on_surface">#1C1A16</color>
+
+    <!-- Home-screen widget. -->
+    <color name="widget_bg">#EFE8DA</color>
+    <color name="widget_slot">#FBF8F2</color>
+    <color name="widget_on">#C8F560</color>
+    <color name="widget_ink">#1C1A16</color>
+    <color name="widget_subtle">#6B6458</color>
+</resources>
