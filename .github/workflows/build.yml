@@ -21,7 +21,17 @@ jobs:
           java-version: 17
       - uses: gradle/actions/setup-gradle@v6
       - name: Build debug APK (installable, signed with the debug key)
-        run: ./gradlew --no-daemon assembleDebug
+        run: ./gradlew --no-daemon assembleDebug 2>&1 | tee build.log; exit ${PIPESTATUS[0]}
+      - name: Save the build log to a branch when the build fails
+        if: failure()
+        run: |
+          grep -E "^e: |error:|FAILED|What went wrong|Execution failed|Could not" -A3 build.log | head -150 > errors.txt || true
+          tail -60 build.log >> errors.txt
+          git config user.name ci && git config user.email ci@users.noreply.github.com
+          git checkout --orphan buildlog
+          git rm -rf . -q || true
+          cp errors.txt errors.txt.keep && rm -f build.log && mv errors.txt.keep errors.txt
+          git add errors.txt && git commit -qm "build errors" && git push -f origin buildlog
       - uses: actions/upload-artifact@v7
         with:
           name: Tapkit-debug-apk
