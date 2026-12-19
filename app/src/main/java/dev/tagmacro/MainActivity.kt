@@ -54,7 +54,7 @@ import java.util.Date
 class MainActivity : Activity() {
 
     private enum class Tab(val label: String, val icon: String) {
-        MACROS("Macros", "bolt"), TAGS("Tags", "tag"), LOG("Log", "clock"), SETTINGS("Settings", "sliders")
+        MACROS("My tags", "bolt"), TAGS("Other tags", "tag"), LOG("History", "clock"), SETTINGS("Settings", "sliders")
     }
 
     private companion object {
@@ -80,6 +80,7 @@ class MainActivity : Activity() {
     private var tab = Tab.MACROS
     private var editing: Macro? = null
     private var editingIsNew = false
+    private var showAdvanced = false
     private var editingSnapshot = ""
     private var scrollView: ScrollView? = null
     private var screenKey = ""
@@ -215,7 +216,7 @@ class MainActivity : Activity() {
         screenKey = key
 
         titleView.text = when {
-            m != null -> if (editingIsNew) "New macro" else "Edit macro"
+            m != null -> if (editingIsNew) "New tag" else "Edit tag"
             else -> tab.label
         }
         backButton.visibility = if (m != null) View.VISIBLE else View.GONE
@@ -445,16 +446,16 @@ class MainActivity : Activity() {
             start.addView(ui.iconBadge("tag", sizeDp = 64).apply {
                 (layoutParams as LinearLayout.LayoutParams).apply { topMargin = ui.dp(8); gravity = Gravity.CENTER_HORIZONTAL }
             })
-            start.addView(ui.text("No macros yet", 20f).apply {
+            start.addView(ui.text("No tags yet", 20f).apply {
                 gravity = Gravity.CENTER
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             })
-            start.addView(ui.note("A macro is a list of actions that runs when you tap a tag.").apply { gravity = Gravity.CENTER })
+            start.addView(ui.note("Each tag does a few things on your phone when you tap it, like Goodnight or Study mode.").apply { gravity = Gravity.CENTER })
             val steps = listOf(
-                "Tap New macro and pick a template, or start blank.",
-                "Fill in anything marked \"Needs setup\", then Save.",
-                "Tap \"Write trigger to a tag\" and hold a sticker to the back of the phone.",
-                "Close Tapkit, lift the sticker away, and tap it to run the macro."
+                "Pick what the tag should do, like Goodnight or Study.",
+                "Check the details, then tap Save and write to a tag.",
+                "Hold a blank NFC sticker to the back of your phone.",
+                "Done. Tap the sticker any time to use it."
             )
             steps.forEachIndexed { i, step ->
                 val r = ui.row(ui.badge("${i + 1}"), ui.text(step, 14f).apply {
@@ -464,7 +465,7 @@ class MainActivity : Activity() {
                     .apply { topMargin = ui.dp(if (i == 0) 16 else 10) }
                 start.addView(r)
             }
-            start.addView(ui.iconTextButton("plus", "Create your first macro", primary = true) { chooseTemplate() }.apply {
+            start.addView(ui.iconTextButton("plus", "Set up your first tag", primary = true) { chooseTemplate() }.apply {
                 layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
                     .apply { topMargin = ui.dp(20) }
             })
@@ -575,15 +576,14 @@ class MainActivity : Activity() {
         val p = ui.p
         val col = ui.column(16)
 
-        // Basics
-        val basics = ui.sectionCard("Basics")
-        basics.addView(ui.label("Name"))
-        basics.addView(ui.edit(m.name, "For example: Home safe") { m.name = it })
-        basics.addView(ui.toggle("Macro is on", m.enabled, "When off, its tags and shortcuts do nothing.") { m.enabled = it })
+        // Step 1: name
+        val adv = ui.column(0, 16)
+        val basics = ui.sectionCard("1  Name your tag", "Something you will recognise, like Goodnight or Study.")
+        basics.addView(ui.edit(m.name, "For example: Goodnight") { m.name = it })
         col.addView(basics)
 
         // Trigger
-        val trig = ui.sectionCard("Trigger", "What starts this macro")
+        val trig = ui.sectionCard("How it starts", "Most people leave this as it is.")
         trig.addView(ui.choiceCards(
             listOf(
                 Triple(TriggerType.NFC_TOKEN.name, "A tag written by Tapkit",
@@ -600,19 +600,9 @@ class MainActivity : Activity() {
         })
         when (m.trigger) {
             TriggerType.NFC_TOKEN -> {
-                trig.addView(ui.toggle("Let iPhones open this tag too", m.iphone,
-                    "Off: a personal tag that only your Android phone acts on (most reliable, smallest). On: the tag also holds a web link, so an iPhone opens a page. Rewrite the tag after changing this.") {
-                    m.iphone = it
-                })
-                trig.addView(ui.iconTextButton("write", "Write trigger to a tag", primary = true) {
-                    if (!saveEditing(false)) return@iconTextButton
-                    val msg = NfcTools.triggerMessage(m.token, m.name, packageName, m.iphone)
-                    startNfc("Hold the tag you want to use for \"${m.name}\".", { tag -> NfcTools.write(tag, msg) })
-                }.apply { (layoutParams as? LinearLayout.LayoutParams)?.topMargin = ui.dp(12) })
-                trig.addView(ui.note("Saves the macro first. One tag per macro; you can write the same code to several tags."))
-                trig.addView(ui.textButton("Give this macro a new code") {
+                trig.addView(ui.textButton("Give this tag a new code") {
                     confirm(
-                        "Give this macro a new code?",
+                        "Give this tag a new code?",
                         "Tags and home screen shortcuts made with the old code will stop working. Use this if a tag was lost.",
                         "New code"
                     ) {
@@ -636,21 +626,10 @@ class MainActivity : Activity() {
             }
             TriggerType.MANUAL -> {}
         }
-        col.addView(trig)
+        adv.addView(trig)
 
         // Tap behaviour: every tap runs the actions, or taps alternate ON / OFF
-        val tap = ui.sectionCard("Each tap", "What happens when you tap the tag")
-        tap.addView(ui.choiceCards(
-            listOf(
-                Triple("run", "Run the actions every tap", "The same actions run each time."),
-                Triple("toggle", "Toggle: tap to start, tap again to stop",
-                    "First tap runs the ON actions. The next tap runs the OFF actions and ends any Pomodoro or wait still counting down. Great for study mode.")
-            ),
-            if (m.toggle) "toggle" else "run"
-        ) {
-            m.toggle = it == "toggle"
-            render()
-        })
+        val tap = ui.sectionCard("Tap again to undo", "Only matters if undo is switched on in step 2.")
         if (m.toggle) {
             tap.addView(ui.label("Treat as OFF again after (hours, 0 = never)"))
             tap.addView(ui.edit(m.toggleResetHours.toString(), "0", number = true) {
@@ -668,7 +647,7 @@ class MainActivity : Activity() {
                 })
             }
         }
-        col.addView(tap)
+        adv.addView(tap)
 
         // Actions
         fun actionsCard(title: String, subtitle: String, list: MutableList<Action>): View {
@@ -681,11 +660,46 @@ class MainActivity : Activity() {
                 .apply { (layoutParams as? LinearLayout.LayoutParams)?.topMargin = ui.dp(12) })
             return card
         }
+        val what = ui.sectionCard("2  What should happen?", "Tap a step to change it, or add more.")
+        what.addView(ui.toggle("Tap again to undo", m.toggle,
+            "First tap does the steps below. Tap the tag again and it undoes them. Good for Study mode and Goodnight.") {
+            m.toggle = it
+            render()
+        })
+        col.addView(what)
         if (m.toggle) {
-            col.addView(actionsCard("ON actions", "Run on the first tap, top to bottom.", m.actions))
-            col.addView(actionsCard("OFF actions", "Run on the next tap. Leave empty to only stop timers.", m.offActions))
+            col.addView(actionsCard("First tap", "These run top to bottom.", m.actions))
+            col.addView(actionsCard("Tap again", "These run when you tap the tag a second time. Leave empty to just stop timers.", m.offActions))
         } else {
-            col.addView(actionsCard("Actions", "They run in order, top to bottom. Tap one to change it.", m.actions))
+            col.addView(actionsCard("Steps", "They run in order, top to bottom.", m.actions))
+        }
+
+        // Step 3: write
+        val put = ui.sectionCard("3  Put it on a tag")
+        when (m.trigger) {
+            TriggerType.NFC_TOKEN -> {
+                put.addView(ui.note("Hold a blank NFC sticker to the back of your phone when asked. Tapping it later runs this tag."))
+                put.addView(ui.toggle("Let iPhones open this tag too", m.iphone,
+                    "Leave off for a personal tag only your Android phone acts on. Turn on to also let an iPhone open a Tapkit web page.") {
+                    m.iphone = it
+                })
+                put.addView(ui.iconTextButton("write", "Save and write to a tag", primary = true) {
+                    if (!saveEditing(false)) return@iconTextButton
+                    val msg = NfcTools.triggerMessage(m.token, m.name, packageName, m.iphone)
+                    startNfc("Hold the tag you want to use for \"${m.name}\".", { tag -> NfcTools.write(tag, msg) })
+                }.apply { (layoutParams as? LinearLayout.LayoutParams)?.topMargin = ui.dp(12) })
+                put.addView(ui.note("You can write the same tag again later, or write the same one to several stickers."))
+            }
+            TriggerType.NFC_UID -> put.addView(ui.note("This tag is recognised by its serial number. Set it under More options."))
+            TriggerType.MANUAL -> put.addView(ui.note("No tag: run it from the Run button, a home screen shortcut or the widget."))
+        }
+        col.addView(put)
+        col.addView(ui.iconTextButton("sliders", if (showAdvanced) "Hide more options" else "More options") {
+            showAdvanced = !showAdvanced
+            render()
+        })
+        if (showAdvanced) {
+            adv.addView(ui.toggle("Tag is on", m.enabled, "When off, its tags and shortcuts do nothing.") { m.enabled = it }, 0)
         }
 
         // Conditions
@@ -716,7 +730,7 @@ class MainActivity : Activity() {
             if (on) m.days.add(i + 1) else m.days.remove(i + 1)
         })
         cond.addView(ui.note("Test run ignores the time, day and cooldown limits, and uses your unsaved changes."))
-        col.addView(cond)
+        adv.addView(cond)
 
         // More
         val more = ui.sectionCard("More")
@@ -726,7 +740,7 @@ class MainActivity : Activity() {
             if (saveEditing(false)) pinShortcut(m)
         })
         if (!editingIsNew) {
-            more.addView(ui.iconTextButton("copy", "Duplicate macro") {
+            more.addView(ui.iconTextButton("copy", "Copy this tag") {
                 if (!saveEditing(false)) return@iconTextButton
                 val copy = m.deepCopy()
                 copy.id = java.util.UUID.randomUUID().toString()
@@ -736,7 +750,7 @@ class MainActivity : Activity() {
                 openEditor(copy, isNew = false)
                 toast("Duplicated. The copy has its own tag code.")
             })
-            more.addView(ui.dangerButton("Delete macro") {
+            more.addView(ui.dangerButton("Delete tag") {
                 confirm("Delete \"${m.name}\"?", "Its tags and shortcuts will stop working.", "Delete") {
                     Store.deleteMacro(m.id)
                     Runner.stopMacro(this, m.id)
@@ -748,7 +762,8 @@ class MainActivity : Activity() {
                 }
             })
         }
-        col.addView(more)
+        adv.addView(more)
+        if (showAdvanced) col.addView(adv)
         col.addView(ui.spacer(16))
         return col
     }
@@ -879,6 +894,7 @@ class MainActivity : Activity() {
     private fun openEditor(m: Macro, isNew: Boolean) {
         editing = m
         editingIsNew = isNew
+        showAdvanced = false
         editingSnapshot = if (isNew) "" else m.toJson().toString()
         render()
     }
@@ -891,19 +907,7 @@ class MainActivity : Activity() {
         val chevron = { color: Int -> Glyph.view(this, "chevron", color, ui.dp(20)).apply {
             (layoutParams as LinearLayout.LayoutParams).marginEnd = 0
         } }
-        col.addView(ui.listRow(
-            Templates.blank.title, Templates.blank.description,
-            leading = ui.iconBadge("plus", p.primary, p.onPrimary, 44),
-            trailing = chevron(p.onPrimaryContainer),
-            highlight = true
-        ) {
-            dlg.dismiss()
-            openEditor(Templates.blank.build(), isNew = true)
-        })
-        col.addView(ui.section("Or start from a template").apply {
-            (layoutParams as LinearLayout.LayoutParams).topMargin = ui.dp(20)
-        })
-        col.addView(ui.note("Each one opens in the editor so you can adjust it before saving."))
+        col.addView(ui.note("Pick one. You can change every detail before it is saved."))
         for (t in Templates.all) {
             val n = t.build().let { it.actions.size + it.offActions.size }
             col.addView(ui.listRow(
@@ -915,8 +919,20 @@ class MainActivity : Activity() {
                 openEditor(t.build(), isNew = true)
             })
         }
+        col.addView(ui.section("Something else").apply {
+            (layoutParams as LinearLayout.LayoutParams).topMargin = ui.dp(20)
+        })
+        col.addView(ui.listRow(
+            Templates.blank.title, Templates.blank.description,
+            leading = ui.iconBadge("plus", p.surfaceVariant, p.primary, 44),
+            trailing = chevron(p.onPrimaryContainer),
+            highlight = false
+        ) {
+            dlg.dismiss()
+            openEditor(Templates.blank.build(), isNew = true)
+        })
         dlg = AlertDialog.Builder(this)
-            .setTitle("New macro")
+            .setTitle("What should this tag do?")
             .setView(ScrollView(this).apply { addView(col) })
             .setNegativeButton("Cancel", null)
             .create()
