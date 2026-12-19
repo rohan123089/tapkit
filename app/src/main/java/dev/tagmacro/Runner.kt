@@ -80,7 +80,7 @@ object Runner {
     ) {
         val app = ctx.applicationContext
         val ahead = runs.firstOrNull()
-        if (ahead != null) toast(app, "${macro.name} will run after ${ahead.name} finishes. You can stop that on the Macros tab.")
+        if (ahead != null) toast(app, "${tag.name} will run after ${ahead.name} finishes. You can stop that on the Tags tab.")
         enqueue(app, Run(macro.name, setOf(macro.id)), source, tagUid, mutableListOf(), false, onFinished) { lines ->
             execute(app, macro, source, tagUid, checkConstraints, 0, lines)
         }
@@ -100,7 +100,7 @@ object Runner {
         if (lateSec >= 120) lines.add("Continued ${Waits.formatDuration(lateSec)} late (the phone was off, or Android delayed it)")
         val launching = r.frames.sumOf { f -> f.macro.actions.drop(f.next).count { it.enabled && it.type in LAUNCH_ACTIONS } }
         if (launching > 0 && !canLaunchFromBackground(app)) {
-            lines.add("Warning: Android usually blocks opening other apps after a long wait unless TagMacro has \"Display over other apps\" (see the Settings tab). Blocked launches are silent, so the steps below may still say OK.")
+            lines.add("Warning: Android usually blocks opening other apps after a long wait unless TagTag has \"Display over other apps\" (see the Settings tab). Blocked launches are silent, so the steps below may still say OK.")
         }
         enqueue(app, Run(r.name, r.macroIds), r.source, r.tagUid, lines, r.failed, onFinished) { l ->
             runFrames(app, r.frames, r.source, r.tagUid, l)
@@ -212,7 +212,7 @@ object Runner {
     /** Stops the running macro and everything queued behind it. */
     fun stopAll() = runs.forEach { stop(it) }
 
-    /** Stops any run that is using this macro, including through "Run another macro". */
+    /** Stops any run that is using this macro, including through "Run another tag". */
     fun stopMacro(ctx: Context, id: String) {
         runs.filter { id in it.macroIds }.forEach { stop(it) }
         Store.parked().filter { id in it.macroIds }.forEach { stopParked(ctx, it.id) }
@@ -229,7 +229,7 @@ object Runner {
 
     /** Returns a reason the macro shouldn't run now, or null if it may run. */
     fun constraintProblem(m: Macro): String? {
-        if (!m.enabled) return "Macro is turned off"
+        if (!m.enabled) return "Tag is turned off"
         val cal = Calendar.getInstance()
         val day = cal.get(Calendar.DAY_OF_WEEK)
         if (day !in m.days) return "Not set to run on ${dayName(day)}"
@@ -280,13 +280,13 @@ object Runner {
         val launching = m.actions.count { it.enabled && it.type in LAUNCH_ACTIONS }
         if (start == 0 && launching > 1 && !canLaunchFromBackground(ctx)) {
             lines.add(
-                "Warning: this macro opens another app $launching times. Android blocks all but the " +
-                    "first unless TagMacro has \"Display over other apps\" (see the Settings tab). " +
+                "Warning: this tag opens another app $launching times. Android blocks all but the " +
+                    "first unless TagTag has \"Display over other apps\" (see the Settings tab). " +
                     "Blocked launches are silent, so the steps below may still say OK."
             )
         }
         if (start == 0 && m.actions.none { it.enabled }) {
-            lines.add("This macro has no enabled actions")
+            lines.add("This tag has no enabled actions")
             return false
         }
         var allOk = true
@@ -410,7 +410,7 @@ object Runner {
                     launch(ctx, Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(number))).putExtra("sms_body", body))
                 } else {
                     if (ctx.checkSelfPermission(Manifest.permission.SEND_SMS) != PackageManager.PERMISSION_GRANTED) {
-                        return "SMS permission isn't granted. Open this macro, edit the SMS action and tap Done to grant it."
+                        return "SMS permission isn't granted. Open this tag, edit the SMS action and tap Done to grant it."
                     }
                     val sms: SmsManager = (if (Build.VERSION.SDK_INT >= 31) ctx.getSystemService(SmsManager::class.java)
                     else @Suppress("DEPRECATION") SmsManager.getDefault()) ?: return "Texting isn't available on this phone"
@@ -428,7 +428,7 @@ object Runner {
                     launch(ctx, Intent(Intent.ACTION_DIAL, uri))
                 } else {
                     if (ctx.checkSelfPermission(Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED) {
-                        return "Phone permission isn't granted. Open this macro, edit the call action and tap Done to grant it."
+                        return "Phone permission isn't granted. Open this tag, edit the call action and tap Done to grant it."
                     }
                     launch(ctx, Intent(Intent.ACTION_CALL, uri))
                 }
@@ -608,7 +608,7 @@ object Runner {
             "LOCK_SCREEN" -> {
                 if (Build.VERSION.SDK_INT < 28) return "Locking the screen needs Android 9 or newer"
                 val svc = SignalService.instance
-                    ?: return "Needs the TagMacro accessibility service turned on (Settings tab)"
+                    ?: return "Needs the TagTag accessibility service turned on (Settings tab)"
                 val ok = onMain { svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN) }
                 if (ok) null else "Android refused to lock the screen"
             }
@@ -687,12 +687,12 @@ object Runner {
 
             "CALENDAR_BRIEF" -> calendarBrief(ctx, p, lines)
 
-            "MENU" -> "A bubble menu only works from a tag or shortcut, and must be the only action in its macro"
+            "MENU" -> "A bubble menu only works from a tag or shortcut, and must be the only action in its tag"
 
             "RUN_MACRO" -> {
-                if (depth >= MAX_DEPTH) return "Too many macros calling each other"
-                val other = Store.macro(p["macro"].orEmpty()) ?: return "That macro no longer exists"
-                if (other.id == m.id) return "A macro can't run itself"
+                if (depth >= MAX_DEPTH) return "Too many tags calling each other"
+                val other = Store.macro(p["macro"].orEmpty()) ?: return "That tag no longer exists"
+                if (other.id == m.id) return "A tag can't run itself"
                 val sub = mutableListOf<String>()
                 val ok = try {
                     execute(ctx, other, "Called by ${m.name}", tagUid, true, depth + 1, sub)
@@ -701,7 +701,7 @@ object Runner {
                     throw p
                 }
                 sub.forEach { lines.add("  [${other.name}] $it") }
-                if (ok) null else "The other macro didn't finish cleanly"
+                if (ok) null else "The other tag didn't finish cleanly"
             }
 
             else -> "Unknown action type ${a.type}"
@@ -714,7 +714,7 @@ object Runner {
         ) return "Notifications aren't allowed (Settings tab)"
         val nm = ctx.getSystemService(NotificationManager::class.java) ?: return "Notifications aren't available"
         nm.createNotificationChannel(
-            android.app.NotificationChannel("alerts", "Macro alerts", NotificationManager.IMPORTANCE_HIGH)
+            android.app.NotificationChannel("alerts", "Tag alerts", NotificationManager.IMPORTANCE_HIGH)
         )
         val open = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)?.let {
             android.app.PendingIntent.getActivity(ctx, 0, it, android.app.PendingIntent.FLAG_IMMUTABLE)
@@ -737,7 +737,7 @@ object Runner {
      */
     private fun calendarBrief(ctx: Context, p: Map<String, String>, lines: MutableList<String>): String? {
         if (ctx.checkSelfPermission(Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED) {
-            return "Calendar permission isn't granted. Open this macro, edit the calendar action and tap Done to grant it."
+            return "Calendar permission isn't granted. Open this tag, edit the calendar action and tap Done to grant it."
         }
         val cal = Calendar.getInstance().apply {
             set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)

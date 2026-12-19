@@ -75,6 +75,7 @@ class MainActivity : Activity() {
     private lateinit var editorBar: LinearLayout
     private var logView = "runs"
     private var showSignalAdvanced = false
+    private var showMessagingSettings = false
     private var showWaAdvanced = false
 
     private var tab = Tab.MACROS
@@ -239,7 +240,7 @@ class MainActivity : Activity() {
         if (oldY > 0) sv.post { sv.scrollTo(0, oldY) }
         if (prevKey != key && prevKey != "") enterScreen(sv, body, intoEditor = m != null, fromEditor = prevKey.startsWith("edit-"))
 
-        // "New macro" floating button on the Macros tab.
+        // "New tag" floating button on the Macros tab.
         if (m == null && tab == Tab.MACROS) {
             val fab = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -247,13 +248,13 @@ class MainActivity : Activity() {
                 background = ui.stickerPressable(p.primary, 12f)
                 setPadding(ui.dp(18), ui.dp(16), ui.dp(22), ui.dp(16))
                 isClickable = true
-                contentDescription = "New macro"
+                contentDescription = "New tag"
                 setOnClickListener { chooseTemplate() }
                 ui.pressFx(this)
                 addView(ImageView(this@MainActivity).apply { setImageDrawable(Glyph("plus", p.onPrimary)) },
                     LinearLayout.LayoutParams(ui.dp(22), ui.dp(22)).apply { marginEnd = ui.dp(10) })
                 addView(TextView(this@MainActivity).apply {
-                    text = "New macro"
+                    text = "New tag"
                     textSize = 15f
                     typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                     setTextColor(p.onPrimary)
@@ -415,7 +416,7 @@ class MainActivity : Activity() {
             val running = ui.card()
             running.addView(ui.title("Running: $name"))
             val waiting = Runner.waitingCount()
-            if (waiting > 0) running.addView(ui.note("$waiting more waiting. Macros run one at a time."))
+            if (waiting > 0) running.addView(ui.note("$waiting more waiting. Tags run one at a time."))
             running.addView(ui.button("Stop", primary = true) { Runner.stopAll() })
             col.addView(running)
         }
@@ -472,7 +473,7 @@ class MainActivity : Activity() {
             col.addView(start)
         } else {
             val on = macros.count { it.enabled }
-            col.addView(ui.note("${macros.size} macro${if (macros.size == 1) "" else "s"}, $on on. Tap one to edit it."))
+            col.addView(ui.note("${tags.size} tag${if (tags.size == 1) "" else "s"}, $on on. Tap one to edit it."))
         }
 
         for (m in macros) col.addView(macroCard(m))
@@ -587,11 +588,11 @@ class MainActivity : Activity() {
         trig.addView(ui.choiceCards(
             listOf(
                 Triple(TriggerType.NFC_TOKEN.name, "A tag written by Tapkit",
-                    "Recommended. The tag holds only a random code; the macro and its messages stay on this phone."),
+                    "Recommended. The tag holds only a random code; the tag and its messages stay on this phone."),
                 Triple(TriggerType.NFC_UID.name, "Any tag or card, by serial number",
                     "Works with transit cards, key fobs and tags you can't write to."),
                 Triple(TriggerType.MANUAL.name, "No tag",
-                    "Run it with the Run button, a home screen shortcut, or another macro.")
+                    "Run it with the Run button, a home screen shortcut, or another tag.")
             ),
             m.trigger.name
         ) {
@@ -710,7 +711,7 @@ class MainActivity : Activity() {
         cond.addView(ui.edit(m.cooldownSec.toString(), "0", number = true) {
             m.cooldownSec = it.toIntOrNull()?.coerceIn(0, 86400) ?: 0
         })
-        cond.addView(ui.note("Stops a tag resting against the phone from running the macro over and over."))
+        cond.addView(ui.note("Stops a tag resting against the phone from running the tag over and over."))
         cond.addView(ui.toggle("Only between certain times", m.useTimeWindow) {
             m.useTimeWindow = it
             render()
@@ -735,7 +736,7 @@ class MainActivity : Activity() {
         // More
         val more = ui.sectionCard("More")
         more.addView(ui.toggle("Show on the home-screen widget", m.widget,
-            "Add the Tapkit widget from your home screen's widget picker. Up to four macros fit.") { m.widget = it })
+            "Add the Tapkit widget from your home screen's widget picker. Up to four tags fit.") { m.widget = it })
         more.addView(ui.iconTextButton("home", "Add shortcut to home screen") {
             if (saveEditing(false)) pinShortcut(m)
         })
@@ -756,7 +757,7 @@ class MainActivity : Activity() {
                     Runner.stopMacro(this, m.id)
                     runCatching {
                         getSystemService(ShortcutManager::class.java)
-                            ?.disableShortcuts(listOf("macro-${m.id}"), "This macro was deleted")
+                            ?.disableShortcuts(listOf("macro-${m.id}"), "This tag was deleted")
                     }
                     closeEditor()
                 }
@@ -899,7 +900,7 @@ class MainActivity : Activity() {
         render()
     }
 
-    /** "New macro": a highlighted Blank option, then templates with icons. */
+    /** "New tag": a highlighted Blank option, then templates with icons. */
     private fun chooseTemplate() {
         val p = ui.p
         val col = ui.column(20, 0)
@@ -1108,16 +1109,16 @@ class MainActivity : Activity() {
                     })
                 }
                 FieldKind.MACRO -> {
-                    val shown = ui.text(values[f.key + "Name"] ?: "No macro chosen")
+                    val shown = ui.text(values[f.key + "Name"] ?: "No tag chosen")
                     col.addView(shown)
-                    col.addView(ui.button("Choose macro") {
+                    col.addView(ui.button("Choose tag") {
                         val others = Store.macros().filter { it.id != owner.id }
                         if (others.isEmpty()) {
-                            toast("Create another macro first")
+                            toast("Create another tag first")
                             return@button
                         }
                         AlertDialog.Builder(this)
-                            .setTitle("Choose macro")
+                            .setTitle("Choose tag")
                             .setItems(others.map { it.name }.toTypedArray()) { _, i ->
                                 values[f.key] = others[i].id
                                 values[f.key + "Name"] = others[i].name
@@ -1128,7 +1129,7 @@ class MainActivity : Activity() {
                     if (!f.required) col.addView(ui.textButton("Clear") {
                         values.remove(f.key)
                         values.remove(f.key + "Name")
-                        shown.text = "No macro chosen"
+                        shown.text = "No tag chosen"
                     })
                 }
             }
@@ -1194,7 +1195,7 @@ class MainActivity : Activity() {
                 target.text.insert(start, token)
                 if (token == "{location}" && !Locator.hasPermission(this)) {
                     ensureLocationPermission(
-                        "Tapkit needs location permission to fill in {location} when the macro runs."
+                        "Tapkit needs location permission to fill in {location} when the tag runs."
                     ) {}
                 }
             }))
@@ -1403,7 +1404,7 @@ class MainActivity : Activity() {
                 dismissNfcPrompt()
                 (done ?: { r: String -> showResult(r) }).invoke(result)
             } else {
-                toast("Tapkit is open, so this tag didn't run anything. Use Test run to try a macro.")
+                toast("Tapkit is open, so this tag didn't run anything. Use Test run to try a tag.")
             }
             updateReaderMode()
         }
@@ -1483,7 +1484,7 @@ class MainActivity : Activity() {
         }
 
         // Read
-        val read = ui.sectionCard("Read a tag", "See what's stored on a tag and which macro it runs.")
+        val read = ui.sectionCard("Read a tag", "See what's stored on a tag and which tag it runs.")
         read.addView(ui.iconTextButton("tag", "Scan a tag", primary = true) {
             startNfc("Hold a tag to the back of the phone.", { tag -> NfcTools.describe(tag, Store.macros()) }) {
                 lastRead = it
@@ -1565,7 +1566,7 @@ class MainActivity : Activity() {
     }
 
     private fun recordIcon(label: String): String = when {
-        label.startsWith("Run macro") -> "bolt"
+        label.startsWith("Run tag") -> "bolt"
         label.startsWith("Wi-Fi") -> "wifi"
         label.startsWith("Link") -> "link"
         label.startsWith("Call") -> "phone"
@@ -1579,8 +1580,8 @@ class MainActivity : Activity() {
 
     /** Trigger records go first, followed by an app record so Android opens Tapkit for them. */
     private fun buildPendingMessage(): NdefMessage {
-        val triggers = pending.filter { it.label.startsWith("Run macro") }.map { it.record }
-        val others = pending.filterNot { it.label.startsWith("Run macro") }.map { it.record }
+        val triggers = pending.filter { it.label.startsWith("Run tag") }.map { it.record }
+        val others = pending.filterNot { it.label.startsWith("Run tag") }.map { it.record }
         val records = mutableListOf<NdefRecord>()
         val iphone = false && others.none { it.tnf == NdefRecord.TNF_WELL_KNOWN && it.type.contentEquals(NdefRecord.RTD_URI) }
         if (iphone) records.add(NfcTools.iphoneRecord("Tapkit"))
@@ -1651,19 +1652,19 @@ class MainActivity : Activity() {
                     }
                 }
             ),
-            "Apps and macros" to listOf(
+            "Apps and tags" to listOf(
                 Kind("Open an app", "Opens an installed app, or its store page if missing", "play") {
                     pickApp { pkg, name -> add("Open app: $name", NfcTools.appRecord(pkg)) }
                 },
-                Kind("Run a Tapkit macro", "Only works on phones with Tapkit and this macro", "bolt") {
+                Kind("Run a Tapkit tag", "Only works on phones with Tapkit and this tag", "bolt") {
                     val ms = Store.macros().filter { it.trigger == TriggerType.NFC_TOKEN }
                     if (ms.isEmpty()) {
-                        toast("No saved macros use \"A tag written by Tapkit\"")
+                        toast("No saved tags use \"A tag written by Tapkit\"")
                     } else {
                         AlertDialog.Builder(this)
-                            .setTitle("Run which macro?")
+                            .setTitle("Run which tag?")
                             .setItems(ms.map { it.name }.toTypedArray()) { _, i ->
-                                add("Run macro \"${ms[i].name}\"", NfcTools.triggerRecord(ms[i].token))
+                                add("Run tag \"${ms[i].name}\"", NfcTools.triggerRecord(ms[i].token))
                             }
                             .show()
                     }
@@ -1864,7 +1865,7 @@ class MainActivity : Activity() {
         val p = ui.p
         val entries = Store.log()
         if (entries.isEmpty()) {
-            val c = ui.sectionCard("Nothing has run yet", "Every time a macro runs, each step and its result appear here. Useful when something doesn't work.")
+            val c = ui.sectionCard("Nothing has run yet", "Every time a tag runs, each step and its result appear here. Useful when something doesn't work.")
             col.addView(c)
             return
         }
@@ -1913,7 +1914,7 @@ class MainActivity : Activity() {
         if (entries.isEmpty()) {
             val c = ui.sectionCard(
                 "Your journal is empty",
-                "Add the \"Record it in the journal\" action to a macro to note when things happen, like feeding a pet, taking a tablet, or arriving at work. The latest time for each shows here."
+                "Add the \"Record it in the journal\" action to a tag to note when things happen, like feeding a pet, taking a tablet, or arriving at work. The latest time for each shows here."
             )
             c.addView(ui.iconBadge("book", sizeDp = 48).apply { (layoutParams as LinearLayout.LayoutParams).topMargin = ui.dp(12) })
             col.addView(c)
@@ -2015,7 +2016,7 @@ class MainActivity : Activity() {
         val perms = ui.sectionCard("Permissions", "Each one is optional, and only needed for the actions listed. Tapkit has no internet permission.")
         val a11yOn = SignalService.isEnabled(this)
         permissionBlock(perms, "Accessibility service", a11yOn,
-            "For Signal, WhatsApp and Lock the screen. It only receives events from Signal and WhatsApp, and only reads the screen while a macro is sending.",
+            "For Signal, WhatsApp and Lock the screen. It only receives events from Signal and WhatsApp, and only reads the screen while a tag is sending.",
             "Open accessibility settings", first = true,
             extra = { c ->
                 if (!a11yOn) {
@@ -2039,7 +2040,7 @@ class MainActivity : Activity() {
         ) { startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.fromParts("package", packageName, null))) }
 
         permissionBlock(perms, "Display over other apps", Settings.canDrawOverlays(this),
-            "For macros that open other apps more than once, like setting several alarms. Android silently blocks the later ones without it. Tapkit never draws over your screen.",
+            "For tags that open other apps more than once, like setting several alarms. Android silently blocks the later ones without it. Tapkit never draws over your screen.",
             "Open \"Display over other apps\""
         ) { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.fromParts("package", packageName, null))) }
 
@@ -2074,7 +2075,7 @@ class MainActivity : Activity() {
         // ---- Behaviour
         val behaviour = ui.sectionCard("Behaviour")
         behaviour.addView(ui.toggle("Ignore tag taps while Tapkit is open", s.ignoreTagsWhileOpen,
-            "Stops macros firing while you're setting things up. A tag you've just read or written never runs anything until you lift it away and tap again.") {
+            "Stops tags firing while you're setting things up. A tag you've just read or written never runs anything until you lift it away and tap again.") {
             s.ignoreTagsWhileOpen = it
             save()
             updateReaderMode()
@@ -2082,14 +2083,14 @@ class MainActivity : Activity() {
         behaviour.addView(ui.label("Album link pattern"))
         behaviour.addView(ui.edit(s.albumUrl, "https://…/?album={id}") { s.albumUrl = it.ifBlank { AppSettings.ALBUM_URL }; save() })
         behaviour.addView(ui.note("Where album tags point. {id} becomes the album name. Change this when Mixtape moves to a new address."))
-        behaviour.addView(ui.toggle("Show a message when a macro fails", s.toastOnError) { s.toastOnError = it; save() })
-        behaviour.addView(ui.toggle("Show a message when a macro finishes", s.toastOnSuccess) { s.toastOnSuccess = it; save() })
+        behaviour.addView(ui.toggle("Show a message when a tag fails", s.toastOnError) { s.toastOnError = it; save() })
+        behaviour.addView(ui.toggle("Show a message when a tag finishes", s.toastOnSuccess) { s.toastOnSuccess = it; save() })
         behaviour.addView(ui.label("Pause after opening an app (milliseconds)"))
         behaviour.addView(ui.edit(s.launchSettleMs.toString(), number = true) {
             s.launchSettleMs = (it.toIntOrNull() ?: 1200).coerceIn(0, 10000)
             save()
         })
-        behaviour.addView(ui.note("For actions that open another app, like alarms, links and directions. Raise it if a macro that opens the same app several times misses some."))
+        behaviour.addView(ui.note("For actions that open another app, like alarms, links and directions. Raise it if a tag that opens the same app several times misses some."))
         col.addView(behaviour)
 
         // ---- Signal
@@ -2120,7 +2121,12 @@ class MainActivity : Activity() {
             signal.addView(ui.edit(s.sendIds) { s.sendIds = it; save() })
             signal.addView(ui.note("Comma-separated. Use the screen capture under Troubleshooting to find the current names."))
         }
-        col.addView(signal)
+        col.addView(ui.toggle("Messaging app settings", showMessagingSettings,
+            "Only for tags that send Signal or WhatsApp messages. Most people never need these.") {
+            showMessagingSettings = it
+            render()
+        })
+        if (showMessagingSettings) col.addView(signal)
 
         // ---- WhatsApp
         val wa = ui.sectionCard("WhatsApp")
@@ -2160,7 +2166,7 @@ class MainActivity : Activity() {
             waField("Text meaning the number isn't on WhatsApp", s.waNotOnWhatsApp) { s.waNotOnWhatsApp = it }
             wa.addView(ui.note("Comma-separated. English and German are built in. Change these only if WhatsApp is in another language or an update renamed something."))
         }
-        col.addView(wa)
+        if (showMessagingSettings) col.addView(wa)
 
         // ---- Troubleshooting
         val trouble = ui.sectionCard("Troubleshooting", "Shows what the accessibility service sees in Signal or WhatsApp, so you can update the labels above. Kept in memory only.")
@@ -2186,10 +2192,10 @@ class MainActivity : Activity() {
                 }
             ))
         }
-        col.addView(trouble)
+        if (showMessagingSettings) col.addView(trouble)
 
         // ---- Backup
-        val backup = ui.sectionCard("Backup", "Macros, settings and the journal in one file. It includes each macro's tag code, so keep it private. Export before updating or reinstalling.")
+        val backup = ui.sectionCard("Backup", "Tags, settings and the journal in one file. It includes each tag's tag code, so keep it private. Export before updating or reinstalling.")
         backup.addView(ui.row(
             ui.weighted(ui.iconTextButton("write", "Export") {
                 val i = Intent(Intent.ACTION_CREATE_DOCUMENT)
@@ -2224,7 +2230,7 @@ class MainActivity : Activity() {
         names.layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = ui.dp(14) }
         head.addView(names)
         about.addView(head)
-        about.addView(ui.text("NFC automation without trackers, ads or internet access. Your macros, settings and journal never leave this phone unless you export them.", 14f)
+        about.addView(ui.text("NFC automation without trackers, ads or internet access. Your tags, settings and journal never leave this phone unless you export them.", 14f)
             .apply { setPadding(0, ui.dp(10), 0, 0) })
         if (AppInfo.DONATE_URL.isNotEmpty()) {
             about.addView(ui.iconTextButton("heart", "Support development", primary = true) { openLink(AppInfo.DONATE_URL) }
@@ -2280,13 +2286,13 @@ class MainActivity : Activity() {
                 val journalBackup = Store.parseBackupJournal(text)
                 confirm(
                     "Replace everything?",
-                    "This replaces all ${Store.macros().size} current macros with the ${macros.size} in the backup, and restores its settings" +
+                    "This replaces all ${Store.tags().size} current tags with the ${tags.size} in the backup, and restores its settings" +
                         (if (journalBackup != null) " and journal (${journalBackup.size} entries)." else "."),
                     "Replace"
                 ) {
                     Store.replaceAll(macros, settings, journalBackup)
                     SignalService.instance?.refreshPackageFilter()
-                    toast("Imported ${macros.size} macros")
+                    toast("Imported ${tags.size} tags")
                     render()
                 }
             } catch (e: Exception) {

@@ -65,7 +65,7 @@ class TriggerActivity : Activity() {
         }
         if (matches.isEmpty()) {
             if (tokens.isNotEmpty()) {
-                Runner.toast(this, "This tag's macro was deleted or given a new code. Rewrite the tag.")
+                Runner.toast(this, "This tag's tag was deleted or given a new code. Rewrite the tag.")
             }
             return
         }

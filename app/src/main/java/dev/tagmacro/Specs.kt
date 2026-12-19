@@ -70,7 +70,7 @@ object Specs {
                 Field("duration", "Share for", FieldKind.CHOICE, default = "1h",
                     options = listOf("15m" to "15 minutes", "1h" to "1 hour", "8h" to "8 hours")),
                 Field("comment", "Comment (optional)", FieldKind.TEXT,
-                    hint = "WhatsApp needs location permission granted beforehand; the macro can't answer a permission prompt. " + PLACEHOLDER_HINT)
+                    hint = "WhatsApp needs location permission granted beforehand; the tag can't answer a permission prompt. " + PLACEHOLDER_HINT)
             )
         ) {
             val d = when (p(it, "duration")) { "15m" -> "15 min"; "8h" -> "8 h"; else -> "1 h" }
@@ -285,7 +285,7 @@ object Specs {
                         "voice" to "Notification, vibration and a spoken line",
                         "quiet" to "Notification only"
                     ),
-                    hint = "Needs Notifications allowed (Settings tab). The countdown notification has a Stop button. In a toggle macro, the OFF tap stops a running Pomodoro.")
+                    hint = "Needs Notifications allowed (Settings tab). The countdown notification has a Stop button. In a toggle tag, the OFF tap stops a running Pomodoro.")
             )
         ) {
             val rest = p(it, "rest").ifEmpty { "5" }
@@ -326,7 +326,7 @@ object Specs {
                 Field("opt4", "Option 4", FieldKind.MACRO),
                 Field("opt5", "Option 5", FieldKind.MACRO),
                 Field("opt6", "Option 6", FieldKind.MACRO,
-                    hint = "Each option runs one of your other macros, so a menu can offer anything you can make a macro for. Put this action alone in its macro: tapping the tag pops up a small bubble over whatever you're doing.")
+                    hint = "Each option runs one of your other tags, so a menu can offer anything you can make a tag for. Put this action alone in its tag: tapping the tag pops up a small bubble over whatever you're doing.")
             )
         ) { a ->
             val n = (1..6).count { i -> p(a, "opt$i").isNotBlank() }
@@ -353,9 +353,9 @@ object Specs {
         ) { "Do Not Disturb: ${p(it, "mode")}" },
 
         ActionSpec(
-            "RUN_MACRO", "Run another macro",
+            "RUN_MACRO", "Run another tag",
             listOf(Field("macro", "Macro", FieldKind.MACRO, required = true))
-        ) { "Run macro \"${p(it, "macroName").ifEmpty { "?" }}\"" }
+        ) { "Run tag \"${p(it, "macroName").ifEmpty { "?" }}\"" }
     )
 
     /** Groups for the "Add action" picker, in display order: title to action types. */
@@ -366,7 +366,7 @@ object Specs {
         "Apps, links and places" to listOf("LAUNCH_APP", "OPEN_URL", "DIRECTIONS"),
         "Focus and time" to listOf("POMODORO", "ENSURE_ALARM", "CALENDAR_BRIEF", "TIMER", "ALARM", "WAIT"),
         "Feedback and notes" to listOf("NOTIFY", "TOAST", "SPEAK", "VIBRATE", "CLIPBOARD", "LOG_ENTRY"),
-        "Macros" to listOf("MENU", "RUN_MACRO")
+        "Other tags" to listOf("MENU", "RUN_MACRO")
     )
 
     /** One-line explanations shown in the "Add action" picker. */
@@ -396,13 +396,13 @@ object Specs {
         "NOTIFY" to "Pops up a notification on this phone",
         "ENSURE_ALARM" to "Adds a morning alarm only if you don't already have one coming up",
         "CALENDAR_BRIEF" to "Reads tomorrow's calendar and flags exams, early starts and other important events",
-        "MENU" to "A small bubble with a few buttons, each running one of your macros",
+        "MENU" to "A small bubble with a few buttons, each running one of your tags",
         "TOAST" to "A brief message at the bottom of the screen",
         "SPEAK" to "Reads text out loud",
         "VIBRATE" to "A short buzz, to confirm the tap",
         "CLIPBOARD" to "Puts text on the clipboard, ready to paste",
         "LOG_ENTRY" to "Notes the time something happened, for check-ins and habits",
-        "RUN_MACRO" to "Runs all the actions of another macro"
+        "RUN_MACRO" to "Runs all the actions of another tag"
     )
 
     fun of(type: String): ActionSpec? = all.firstOrNull { it.type == type }

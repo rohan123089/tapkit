@@ -1,6 +1,6 @@
 package dev.tagmacro
 
-/** Starting points offered by "New macro". Blank fields show as "Needs setup" in the editor. */
+/** Starting points offered by "New tag". Blank fields show as "Needs setup" in the editor. */
 object Templates {
 
     /** [icon] is a Glyph name. */
@@ -17,7 +17,7 @@ object Templates {
     private fun macro(name: String, vararg actions: Action) = Macro(name = name).apply { this.actions.addAll(actions) }
 
     /** The empty starting point, shown separately from the templates. */
-    val blank = Template("Blank macro", "Start from scratch and add your own actions", "plus") { Macro() }
+    val blank = Template("Blank tag", "Start from scratch and add your own actions", "plus") { Macro() }
 
     private fun toggleMacro(name: String, on: List<Action>, off: List<Action>, resetHours: Int = 0) =
         Macro(name = name, toggle = true, toggleResetHours = resetHours).apply { actions.addAll(on); offActions.addAll(off) }
@@ -42,7 +42,7 @@ object Templates {
             )
         },
 
-        Template("Bubble menu", "Tap the tag, get a small bubble of options like Wi-Fi. Each option is one of your macros", "bolt") {
+        Template("Bubble menu", "Tap the tag, get a small bubble of options like Wi-Fi. Each option is one of your tags", "bolt") {
             macro("Quick menu", act("MENU", "title" to "Quick actions"))
         },
 
