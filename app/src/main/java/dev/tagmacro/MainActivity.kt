@@ -116,7 +116,7 @@ class MainActivity : Activity() {
         titleView = TextView(this).apply {
             setTextColor(p.onSurface)
             textSize = 30f
-            typeface = ui.display
+            typeface = ui.serif
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
         }
@@ -2201,7 +2201,7 @@ class MainActivity : Activity() {
         head.addView(ui.iconBadge("tag", p.primary, p.onPrimary, 52))
         val names = ui.column(0, 0)
         names.addView(ui.text("Tapkit", 24f).apply {
-            typeface = ui.display
+            typeface = ui.serif
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         })
         val version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "?"

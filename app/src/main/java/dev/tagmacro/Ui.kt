@@ -14,6 +14,7 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.RippleDrawable
 import android.graphics.drawable.StateListDrawable
 import android.os.Build
@@ -98,7 +99,7 @@ class Ui(val ctx: Context) {
 
     private val medium: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     /** Display face for titles: bold serif. Labels use monospace so the app reads like a label maker. */
-    val display: Typeface = Typeface.create("serif", Typeface.BOLD)
+    val serif: Typeface = Typeface.create("serif", Typeface.BOLD)
     private val labelFace: Typeface = Typeface.create("monospace", Typeface.BOLD)
 
     fun dp(v: Int): Int = (v * ctx.resources.displayMetrics.density).toInt()
@@ -122,6 +123,40 @@ class Ui(val ctx: Context) {
         return RippleDrawable(ColorStateList.valueOf(ripple), shape, mask)
     }
 
+
+    /** Hard-edged "sticker" background: ink outline with an offset shadow block behind it. */
+    fun sticker(fill: Int, radiusDp: Float): Drawable {
+        val off = dp(3)
+        val shadow = rounded(p.edge, radiusDp)
+        val face = rounded(fill, radiusDp, p.edge, 2)
+        return LayerDrawable(arrayOf<Drawable>(shadow, face)).apply {
+            setLayerInset(0, off, off, 0, 0)
+            setLayerInset(1, 0, 0, off, off)
+        }
+    }
+
+    /** Same sticker look with a ripple on touch. */
+    fun stickerPressable(fill: Int, radiusDp: Float): Drawable {
+        val ripple = (p.onSurface and 0x00FFFFFF) or 0x22000000
+        val mask = rounded(Color.WHITE, radiusDp)
+        return RippleDrawable(ColorStateList.valueOf(ripple), sticker(fill, radiusDp), mask)
+    }
+
+    /** Presses a view down a little while a finger is on it, then springs back. */
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    fun pressFx(v: View) {
+        v.setOnTouchListener { view, ev ->
+            when (ev.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN ->
+                    view.animate().scaleX(0.97f).scaleY(0.97f).setDuration(70).start()
+                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL ->
+                    view.animate().scaleX(1f).scaleY(1f).setDuration(220)
+                        .setInterpolator(android.view.animation.OvershootInterpolator(2.2f)).start()
+            }
+            false
+        }
+    }
+
     // ------------------------------------------------------------------ layout
 
     fun column(padding: Int = 0, gap: Int = 8): LinearLayout = Stack(ctx, true, dp(gap)).apply {
@@ -140,7 +175,7 @@ class Ui(val ctx: Context) {
 
     /** A card with a title (and optional subtitle) at the top. */
     fun sectionCard(title: String, subtitle: String? = null): LinearLayout = card().apply {
-        addView(text(title, 20f).apply { typeface = display; layoutParams = lp() })
+        addView(text(title, 20f).apply { typeface = serif; layoutParams = lp() })
         if (subtitle != null) addView(note(subtitle))
     }
 
@@ -164,7 +199,7 @@ class Ui(val ctx: Context) {
         this.text = text
         setTextColor(p.onSurface)
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 30f)
-        typeface = display
+        typeface = serif
         layoutParams = lp().apply { topMargin = dp(4); bottomMargin = dp(2) }
     }
 
@@ -187,7 +222,7 @@ class Ui(val ctx: Context) {
         layoutParams = lp().apply { topMargin = dp(2) }
     }
 
-    fun title(text: String): TextView = text(text, 18f).apply { typeface = display }
+    fun title(text: String): TextView = text(text, 18f).apply { typeface = serif }
 
     fun note(text: String): TextView = text(text, 13f).apply { setTextColor(p.subtle) }
 
