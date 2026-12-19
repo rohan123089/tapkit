@@ -483,7 +483,7 @@ class MainActivity : Activity() {
         val p = ui.p
         val live = m.toggle && Store.isOn(m)
         val card = ui.card().apply {
-            background = ui.stickerPressable(if (live) p.live else p.surface)
+            background = ui.stickerPressable(if (live) p.live else p.surface, 14f)
             ui.pressFx(this)
             isClickable = true
             setOnClickListener { openEditor(m.deepCopy(), isNew = false) }
