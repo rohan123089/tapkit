@@ -73,6 +73,8 @@ class Macro(
     var toggle: Boolean = false,
     /** Shown on the home-screen widget. */
     var widget: Boolean = false,
+    /** When true the tag also starts with a web link so iPhones can open it. Off = personal, Android only. */
+    var iphone: Boolean = false,
     /** Hours after which an ON toggle counts as OFF again (a forgotten OFF tap can't flip tomorrow's tap). 0 = never. */
     var toggleResetHours: Int = 0,
     val offActions: MutableList<Action> = mutableListOf()
@@ -94,6 +96,7 @@ class Macro(
         put("actions", JSONArray().apply { actions.forEach { put(it.toJson()) } })
         put("toggle", toggle)
         put("widget", widget)
+        put("iphone", iphone)
         put("toggleResetHours", toggleResetHours)
         put("offActions", JSONArray().apply { offActions.forEach { put(it.toJson()) } })
     }
@@ -118,6 +121,7 @@ class Macro(
                 windowEnd = o.optString("windowEnd", "22:00"),
                 toggle = o.optBoolean("toggle", false),
                 widget = o.optBoolean("widget", false),
+                iphone = o.optBoolean("iphone", false),
                 toggleResetHours = o.optInt("toggleResetHours", 0)
             )
             val d = o.optJSONArray("days")

@@ -600,9 +600,13 @@ class MainActivity : Activity() {
         })
         when (m.trigger) {
             TriggerType.NFC_TOKEN -> {
+                trig.addView(ui.toggle("Let iPhones open this tag too", m.iphone,
+                    "Off: a personal tag that only your Android phone acts on (most reliable, smallest). On: the tag also holds a web link, so an iPhone opens a page. Rewrite the tag after changing this.") {
+                    m.iphone = it
+                })
                 trig.addView(ui.iconTextButton("write", "Write trigger to a tag", primary = true) {
                     if (!saveEditing(false)) return@iconTextButton
-                    val msg = NfcTools.triggerMessage(m.token, m.name, packageName, Store.settings().iphoneTags)
+                    val msg = NfcTools.triggerMessage(m.token, m.name, packageName, m.iphone)
                     startNfc("Hold the tag you want to use for \"${m.name}\".", { tag -> NfcTools.write(tag, msg) })
                 }.apply { (layoutParams as? LinearLayout.LayoutParams)?.topMargin = ui.dp(12) })
                 trig.addView(ui.note("Saves the macro first. One tag per macro; you can write the same code to several tags."))
@@ -1562,7 +1566,7 @@ class MainActivity : Activity() {
         val triggers = pending.filter { it.label.startsWith("Run macro") }.map { it.record }
         val others = pending.filterNot { it.label.startsWith("Run macro") }.map { it.record }
         val records = mutableListOf<NdefRecord>()
-        val iphone = triggers.isNotEmpty() && Store.settings().iphoneTags && others.none { it.tnf == NdefRecord.TNF_WELL_KNOWN && it.type.contentEquals(NdefRecord.RTD_URI) }
+        val iphone = false && others.none { it.tnf == NdefRecord.TNF_WELL_KNOWN && it.type.contentEquals(NdefRecord.RTD_URI) }
         if (iphone) records.add(NfcTools.iphoneRecord("Tapkit"))
         records.addAll(triggers)
         records.addAll(others)
@@ -2058,11 +2062,6 @@ class MainActivity : Activity() {
             s.ignoreTagsWhileOpen = it
             save()
             updateReaderMode()
-        })
-        behaviour.addView(ui.toggle("Make my tags readable by iPhones", s.iphoneTags,
-            "One tag, both phones. The tag starts with a web link: an iPhone opens that page, Android runs the macro. Turn off for the smallest tags (NTAG213) if a write says it doesn't fit. Rewrite existing tags after changing this.") {
-            s.iphoneTags = it
-            save()
         })
         behaviour.addView(ui.label("Album link pattern"))
         behaviour.addView(ui.edit(s.albumUrl, "https://…/?album={id}") { s.albumUrl = it.ifBlank { AppSettings.ALBUM_URL }; save() })
