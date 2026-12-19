@@ -473,7 +473,7 @@ class MainActivity : Activity() {
             col.addView(start)
         } else {
             val on = macros.count { it.enabled }
-            col.addView(ui.note("${tags.size} tag${if (tags.size == 1) "" else "s"}, $on on. Tap one to edit it."))
+            col.addView(ui.note("${macros.size} tag${if (macros.size == 1) "" else "s"}, $on on. Tap one to edit it."))
         }
 
         for (m in macros) col.addView(macroCard(m))
@@ -2286,13 +2286,13 @@ class MainActivity : Activity() {
                 val journalBackup = Store.parseBackupJournal(text)
                 confirm(
                     "Replace everything?",
-                    "This replaces all ${Store.tags().size} current tags with the ${tags.size} in the backup, and restores its settings" +
+                    "This replaces all ${Store.macros().size} current tags with the ${macros.size} in the backup, and restores its settings" +
                         (if (journalBackup != null) " and journal (${journalBackup.size} entries)." else "."),
                     "Replace"
                 ) {
                     Store.replaceAll(macros, settings, journalBackup)
                     SignalService.instance?.refreshPackageFilter()
-                    toast("Imported ${tags.size} tags")
+                    toast("Imported ${macros.size} tags")
                     render()
                 }
             } catch (e: Exception) {

@@ -80,7 +80,7 @@ object Runner {
     ) {
         val app = ctx.applicationContext
         val ahead = runs.firstOrNull()
-        if (ahead != null) toast(app, "${tag.name} will run after ${ahead.name} finishes. You can stop that on the Tags tab.")
+        if (ahead != null) toast(app, "${macro.name} will run after ${ahead.name} finishes. You can stop that on the My tags tab.")
         enqueue(app, Run(macro.name, setOf(macro.id)), source, tagUid, mutableListOf(), false, onFinished) { lines ->
             execute(app, macro, source, tagUid, checkConstraints, 0, lines)
         }
