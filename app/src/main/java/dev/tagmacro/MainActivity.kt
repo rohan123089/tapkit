@@ -2096,9 +2096,52 @@ class MainActivity : Activity() {
                 }
             })
         }
+        bed.addView(ui.label("People who can message you (WhatsApp contact names, comma separated)"))
+        bed.addView(ui.edit(s.bedtimePeople, "For example: Kiana") { s.bedtimePeople = it; Store.saveSettings(s) })
+        bed.addView(ui.note(if (NotifService.isEnabled(this)) "Notification access is on. Messages and music show on the Bedtime screen."
+            else "Turn on notification access so messages from these people and your music show on the Bedtime screen."))
+        if (!NotifService.isEnabled(this)) {
+            bed.addView(ui.iconTextButton("bell", "Allow notification access") {
+                startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            })
+        }
+        bed.addView(ui.note("You can reply to a person once they have messaged you. Do Not Disturb keeps everyone else quiet."))
         bed.addView(ui.note("To lock the screen, turn on the Tapkit accessibility service in the messaging section below. Incoming calls always get through."))
         bed.addView(ui.iconTextButton("moon", "Try it for an hour", primary = true) { Bedtime.start(this, 1.0) })
         col.addView(bed)
+
+        // Morning screen
+        val morn = ui.sectionCard("Morning screen", "Shows after your alarm: today's calendar, music and a few apps. No social media.")
+        val mApps = s.morningApps.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+        if (mApps.isEmpty()) morn.addView(ui.note("No apps pinned yet."))
+        for (pkg in mApps) {
+            val label = runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
+            morn.addView(ui.row(
+                ui.weighted(ui.text(label, 15f)),
+                ui.textButton("Remove") {
+                    s.morningApps = mApps.filter { it != pkg }.joinToString(",")
+                    Store.saveSettings(s)
+                    render()
+                }
+            ))
+        }
+        if (mApps.size < 6) {
+            morn.addView(ui.iconTextButton("plus", "Pin an app") {
+                pickApp { _, pkg ->
+                    if (pkg in MorningActivity.SOCIAL) {
+                        toast("Social media apps can't go on the Morning screen")
+                    } else {
+                        s.morningApps = (mApps + pkg).distinct().joinToString(",")
+                        Store.saveSettings(s)
+                        render()
+                    }
+                }
+            })
+        }
+        morn.addView(ui.iconTextButton("sun", "Try it now", primary = true) {
+            startActivity(Intent(this, MorningActivity::class.java))
+        })
+        col.addView(morn)
 
         // ---- Behaviour
         val behaviour = ui.sectionCard("Behaviour")

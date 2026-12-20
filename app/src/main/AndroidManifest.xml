@@ -88,7 +88,27 @@
             android:excludeFromRecents="true"
             android:launchMode="singleTask"
             android:showWhenLocked="true"
+            android:windowSoftInputMode="adjustResize"
             android:theme="@style/BedtimeTheme" />
+
+        <!-- The Morning screen: today's calendar, music, a few apps. -->
+        <activity
+            android:name=".MorningActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:theme="@style/BedtimeTheme" />
+
+        <!-- Lets the Bedtime and Morning screens show chosen messages and what is playing. -->
+        <service
+            android:name=".NotifService"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
 
         <!-- Invisible. Receives tags carrying this app's trigger record, and home screen shortcuts. -->
         <activity

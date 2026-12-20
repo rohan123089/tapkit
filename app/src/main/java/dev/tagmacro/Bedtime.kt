@@ -1,5 +1,6 @@
 package dev.tagmacro
 
+import android.app.AlarmManager
 import android.content.Context
 import android.content.Intent
 import android.view.inputmethod.InputMethodManager
@@ -21,12 +22,32 @@ object Bedtime {
     fun isActive(ctx: Context): Boolean {
         val p = prefs(ctx)
         if (!p.getBoolean("active", false)) return false
+        val now = System.currentTimeMillis()
         val end = p.getLong("endAt", 0L)
-        if (end > 0L && System.currentTimeMillis() > end) {
+        if (end > 0L && now > end) {
             end(ctx)
             return false
         }
+        // The alarm time is also the end of the lock, so the alarm screen is never blocked.
+        val alarm = p.getLong("alarmAt", 0L)
+        if (alarm > 0L && now >= alarm) {
+            end(ctx)
+            p.edit().putBoolean("morningPending", true).apply()
+            return false
+        }
         return true
+    }
+
+    /** True once the alarm has gone off and the Morning screen should take over. */
+    fun morningPending(ctx: Context): Boolean = prefs(ctx).getBoolean("morningPending", false)
+
+    fun morningDone(ctx: Context) = prefs(ctx).edit().putBoolean("morningPending", false).apply()
+
+    /** A few minutes after the alarm, show the Morning screen even if the alarm app never returned here. */
+    fun morningOverdue(ctx: Context): Boolean {
+        val p = prefs(ctx)
+        return p.getBoolean("morningPending", false) &&
+            System.currentTimeMillis() > p.getLong("alarmAt", 0L) + 180_000L
     }
 
     fun endsAt(ctx: Context): Long = prefs(ctx).getLong("endAt", 0L)
@@ -34,7 +55,10 @@ object Bedtime {
     fun start(ctx: Context, hours: Double) {
         val app = ctx.applicationContext
         val endAt = System.currentTimeMillis() + (hours.coerceIn(1.0, 16.0) * 3_600_000).toLong()
-        prefs(app).edit().putBoolean("active", true).putLong("endAt", endAt).apply()
+        val alarmAt = app.getSystemService(AlarmManager::class.java)?.nextAlarmClock?.triggerTime ?: 0L
+        prefs(app).edit().putBoolean("active", true).putLong("endAt", endAt)
+            .putLong("alarmAt", if (alarmAt > System.currentTimeMillis() && alarmAt < endAt) alarmAt else 0L)
+            .putBoolean("morningPending", false).apply()
         synchronized(extraAllowed) { extraAllowed.clear() }
         SignalService.instance?.refreshPackageFilter()
         app.startActivity(
@@ -63,7 +87,9 @@ object Bedtime {
             ctx.packageName, "android", "com.android.systemui",
             // Incoming calls and emergency dialling must always work.
             "com.google.android.dialer", "com.android.dialer", "com.android.incallui",
-            "com.android.server.telecom", "com.android.phone", "com.samsung.android.incallui"
+            "com.android.server.telecom", "com.android.phone", "com.samsung.android.incallui",
+            // Alarm apps, so a ringing alarm can always be dismissed.
+            "com.google.android.deskclock", "com.android.deskclock", "com.sec.android.app.clockpackage"
         )
         out.addAll(pinnedApps())
         synchronized(extraAllowed) { out.addAll(extraAllowed) }

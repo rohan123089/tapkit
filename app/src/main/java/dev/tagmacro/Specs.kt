@@ -196,6 +196,10 @@ object Specs {
         ) { "End the Bedtime screen" },
 
         ActionSpec(
+            "MORNING_START", "Start the Morning screen", emptyList()
+        ) { "Start the Morning screen" },
+
+        ActionSpec(
             "RINGER", "Ringer mode",
             listOf(Field("mode", "Mode", FieldKind.CHOICE, default = "vibrate",
                 options = listOf("normal" to "Sound", "vibrate" to "Vibrate", "silent" to "Silent"),
@@ -373,7 +377,7 @@ object Specs {
         "Sound and Do Not Disturb" to listOf("RINGER", "DND", "MEDIA_VOLUME", "MEDIA_CONTROL"),
         "Screen and device" to listOf("BRIGHTNESS", "SCREEN_TIMEOUT", "AUTO_ROTATE", "TORCH", "LOCK_SCREEN", "SETTINGS_PANEL"),
         "Apps, links and places" to listOf("LAUNCH_APP", "OPEN_URL", "DIRECTIONS"),
-        "Focus and time" to listOf("BEDTIME_START", "BEDTIME_END", "POMODORO", "ENSURE_ALARM", "CALENDAR_BRIEF", "TIMER", "ALARM", "WAIT"),
+        "Focus and time" to listOf("BEDTIME_START", "BEDTIME_END", "MORNING_START", "POMODORO", "ENSURE_ALARM", "CALENDAR_BRIEF", "TIMER", "ALARM", "WAIT"),
         "Feedback and notes" to listOf("NOTIFY", "TOAST", "SPEAK", "VIBRATE", "CLIPBOARD", "LOG_ENTRY"),
         "Other tags" to listOf("MENU", "RUN_MACRO")
     )
@@ -387,6 +391,7 @@ object Specs {
         "CALL" to "Phones a number, or opens it in the dialer",
         "RINGER" to "Sound, vibrate or silent",
         "BEDTIME_START" to "Shows a dark, minimal clock screen with your alarm and a few pinned apps, and keeps you on it until you tap your tag again",
+        "MORNING_START" to "Shows today's calendar, what is playing and your morning apps. Social media apps can't be pinned to it",
         "BEDTIME_END" to "Closes the Bedtime screen. Use it in the tap-again steps",
         "DND" to "Priority only, alarms only, total silence, or off",
         "MEDIA_VOLUME" to "Media, ringtone, notification, alarm or call volume",

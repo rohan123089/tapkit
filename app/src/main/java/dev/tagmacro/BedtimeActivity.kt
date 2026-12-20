@@ -3,6 +3,9 @@ package dev.tagmacro
 import android.app.Activity
 import android.app.AlarmManager
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.text.InputType
+import android.widget.EditText
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Build
@@ -33,6 +36,12 @@ class BedtimeActivity : Activity() {
     private lateinit var lockLine: TextView
     private lateinit var leaveBtn: TextView
     private var clockShown = true
+    private var msgsView: TextView? = null
+    private var replyBox: EditText? = null
+    private var msgStatus: TextView? = null
+    private lateinit var mediaBox: LinearLayout
+    private lateinit var mediaTitle: TextView
+    private lateinit var playBtn: TextView
     private val dim = Color.rgb(0xB4, 0xAE, 0xA3)
     private val faint = Color.rgb(0x6F, 0x6A, 0x61)
 
@@ -44,7 +53,11 @@ class BedtimeActivity : Activity() {
     private val tick = object : Runnable {
         override fun run() {
             if (!Bedtime.isActive(this@BedtimeActivity)) {
-                finish()
+                when {
+                    !Bedtime.morningPending(this@BedtimeActivity) -> finish()
+                    Bedtime.morningOverdue(this@BedtimeActivity) -> goMorning()
+                    else -> handler.postDelayed(this, 1000)
+                }
                 return
             }
             refresh()
@@ -57,7 +70,7 @@ class BedtimeActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (!Bedtime.isActive(this)) {
-            finish()
+            if (Bedtime.morningPending(this)) goMorning() else finish()
             return
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -78,7 +91,8 @@ class BedtimeActivity : Activity() {
     override fun onResume() {
         super.onResume()
         if (!Bedtime.isActive(this)) {
-            finish()
+            // Back here after the alarm was dismissed: hand over to the Morning screen.
+            if (Bedtime.morningPending(this)) goMorning() else finish()
             return
         }
         hideBars()
@@ -90,6 +104,12 @@ class BedtimeActivity : Activity() {
         handler.removeCallbacks(tick)
         handler.removeCallbacks(leaveNow)
         super.onPause()
+    }
+
+    private fun goMorning() {
+        Bedtime.morningDone(this)
+        startActivity(Intent(this, MorningActivity::class.java))
+        finish()
     }
 
     private fun hideBars() {
@@ -188,6 +208,51 @@ class BedtimeActivity : Activity() {
             col.addView(appRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
 
+        // Messages from the few people you chose
+        val people = MiniInbox.people()
+        if (people.isNotEmpty()) {
+            msgsView = text("", 15f, dim).apply {
+                gravity = Gravity.START
+                setPadding(dp(8), dp(28), dp(8), dp(8))
+            }
+            col.addView(msgsView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            replyBox = EditText(this).apply {
+                hint = "Reply"
+                setHintTextColor(faint)
+                setTextColor(dim)
+                backgroundTintList = ColorStateList.valueOf(faint)
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                maxLines = 3
+            }
+            val replyRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+            replyRow.addView(replyBox, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            replyRow.addView(pill("Send") { sendReply() })
+            col.addView(replyRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            msgStatus = text("", 12f, faint)
+            col.addView(msgStatus)
+        }
+
+        // What is playing, with controls
+        mediaBox = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(0, dp(28), 0, 0)
+            visibility = View.GONE
+        }
+        mediaTitle = text("", 14f, dim).apply { maxLines = 2 }
+        mediaBox.addView(mediaTitle)
+        val mediaRow = LinearLayout(this).apply { gravity = Gravity.CENTER }
+        mediaRow.addView(pill("Back") { NowPlaying.controller(this)?.transportControls?.skipToPrevious() })
+        playBtn = pill("Play") {
+            NowPlaying.controller(this)?.let { c ->
+                if (NowPlaying.isPlaying(c)) c.transportControls.pause() else c.transportControls.play()
+            }
+        }
+        mediaRow.addView(playBtn)
+        mediaRow.addView(pill("Next") { NowPlaying.controller(this)?.transportControls?.skipToNext() })
+        mediaBox.addView(mediaRow)
+        col.addView(mediaBox, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
         root.addView(col, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP))
 
         // Bottom: lock state and the emergency exit
@@ -239,9 +304,48 @@ class BedtimeActivity : Activity() {
         } else {
             "No alarm set. Tap to set one"
         }
+        refreshMessages()
+        refreshMedia()
         lockLine.text = when {
             !SignalService.isEnabled(this) -> "Not locked: turn on Tapkit's accessibility service in Settings"
             else -> "Tap your Goodnight tag again to leave"
+        }
+    }
+
+    private fun refreshMessages() {
+        val view = msgsView ?: return
+        if (!NotifService.isEnabled(this)) {
+            view.text = "Turn on notification access in Tapkit Settings to see messages here."
+            return
+        }
+        val lines = MiniInbox.people().mapNotNull { MiniInbox.chat(it) }.flatMap { c ->
+            c.msgs.takeLast(3).map { m -> (if (m.mine) "You" else c.person) + ":  " + m.text }
+        }
+        view.text = if (lines.isEmpty()) "No new messages from your people." else lines.joinToString("\n")
+    }
+
+    private fun sendReply() {
+        val box = replyBox ?: return
+        val txt = box.text.toString().trim()
+        if (txt.isEmpty()) return
+        val person = MiniInbox.last ?: MiniInbox.people().firstOrNull() ?: return
+        val err = MiniInbox.reply(this, person, txt)
+        if (err == null) {
+            box.setText("")
+            msgStatus?.text = "Sent to $person"
+        } else {
+            msgStatus?.text = err
+        }
+    }
+
+    private fun refreshMedia() {
+        val c = NowPlaying.controller(this)
+        if (c == null) {
+            mediaBox.visibility = View.GONE
+        } else {
+            mediaBox.visibility = View.VISIBLE
+            mediaTitle.text = NowPlaying.title(c).ifEmpty { "Playing" }
+            playBtn.text = if (NowPlaying.isPlaying(c)) "Pause" else "Play"
         }
     }
 }

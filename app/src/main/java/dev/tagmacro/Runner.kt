@@ -69,7 +69,7 @@ object Runner {
     private const val MAX_DEPTH = 5
 
     /** Actions that work by opening another app's screen. */
-    private val LAUNCH_ACTIONS = setOf("LAUNCH_APP", "OPEN_URL", "ALARM", "ENSURE_ALARM", "TIMER", "SETTINGS_PANEL", "CALL", "DIRECTIONS", "SMS", "BEDTIME_START")
+    private val LAUNCH_ACTIONS = setOf("LAUNCH_APP", "OPEN_URL", "ALARM", "ENSURE_ALARM", "TIMER", "SETTINGS_PANEL", "CALL", "DIRECTIONS", "SMS", "BEDTIME_START", "MORNING_START")
 
     private const val NEED_WRITE_SETTINGS =
         "Needs \"Modify system settings\" permission (Settings tab)"
@@ -524,6 +524,11 @@ object Runner {
 
             "BEDTIME_START" -> {
                 Bedtime.start(ctx, num("hours", 9.0))
+                null
+            }
+
+            "MORNING_START" -> {
+                ctx.startActivity(Intent(ctx, MorningActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 null
             }
 

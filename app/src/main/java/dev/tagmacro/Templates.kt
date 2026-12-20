@@ -36,6 +36,7 @@ object Templates {
                 ),
                 off = listOf(
                     act("BEDTIME_END"),
+                    act("MORNING_START"),
                     act("DND", "mode" to "off"),
                     act("RINGER", "mode" to "normal"),
                     act("TOAST", "text" to "Good morning")
