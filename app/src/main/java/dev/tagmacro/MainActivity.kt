@@ -2072,6 +2072,34 @@ class MainActivity : Activity() {
         runtime("Calendar", "Lets \"Check my calendar\" read tomorrow's events. Nothing leaves the phone.", Manifest.permission.READ_CALENDAR)
         col.addView(perms)
 
+        // Bedtime screen
+        val bed = ui.sectionCard("Bedtime screen", "Apps you can open from the Bedtime screen. Everything else is blocked until you leave.")
+        val pinned = Bedtime.pinnedApps()
+        if (pinned.isEmpty()) bed.addView(ui.note("No apps pinned yet."))
+        for (pkg in pinned) {
+            val label = runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
+            bed.addView(ui.row(
+                ui.weighted(ui.text(label, 15f)),
+                ui.textButton("Remove") {
+                    s.bedtimeApps = pinned.filter { it != pkg }.joinToString(",")
+                    Store.saveSettings(s)
+                    render()
+                }
+            ))
+        }
+        if (pinned.size < 5) {
+            bed.addView(ui.iconTextButton("plus", "Pin an app") {
+                pickApp { _, pkg ->
+                    s.bedtimeApps = (pinned + pkg).distinct().joinToString(",")
+                    Store.saveSettings(s)
+                    render()
+                }
+            })
+        }
+        bed.addView(ui.note("To lock the screen, turn on the Tapkit accessibility service in the messaging section below. Incoming calls always get through."))
+        bed.addView(ui.iconTextButton("moon", "Try it for an hour", primary = true) { Bedtime.start(this, 1.0) })
+        col.addView(bed)
+
         // ---- Behaviour
         val behaviour = ui.sectionCard("Behaviour")
         behaviour.addView(ui.toggle("Ignore tag taps while Tapkit is open", s.ignoreTagsWhileOpen,

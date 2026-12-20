@@ -159,6 +159,7 @@ class AppSettings(
     var launchSettleMs: Int = 1200,
     var toastOnError: Boolean = true,
     var toastOnSuccess: Boolean = false,
+    var bedtimeApps: String = "",
     var ignoreTagsWhileOpen: Boolean = true,
     var iphoneTags: Boolean = true,
     var albumUrl: String = ALBUM_URL,
@@ -186,6 +187,7 @@ class AppSettings(
         put("launchSettleMs", launchSettleMs)
         put("toastOnError", toastOnError)
         put("toastOnSuccess", toastOnSuccess)
+        put("bedtimeApps", bedtimeApps)
         put("ignoreTagsWhileOpen", ignoreTagsWhileOpen)
         put("iphoneTags", iphoneTags)
         put("albumUrl", albumUrl)
@@ -234,6 +236,7 @@ class AppSettings(
             launchSettleMs = o.optInt("launchSettleMs", 1200).coerceIn(0, 10000),
             toastOnError = o.optBoolean("toastOnError", true),
             toastOnSuccess = o.optBoolean("toastOnSuccess", false),
+            bedtimeApps = o.optString("bedtimeApps", ""),
             ignoreTagsWhileOpen = o.optBoolean("ignoreTagsWhileOpen", true),
             iphoneTags = o.optBoolean("iphoneTags", true),
             albumUrl = o.optString("albumUrl", ALBUM_URL).ifBlank { ALBUM_URL },

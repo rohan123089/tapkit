@@ -187,6 +187,15 @@ object Specs {
         ) { "${streamName(p(it, "stream"))} volume ${p(it, "percent")}%" },
 
         ActionSpec(
+            "BEDTIME_START", "Start the Bedtime screen",
+            listOf(Field("hours", "Leave automatically after (hours)", FieldKind.NUMBER, default = "9", min = 1.0, max = 16.0))
+        ) { "Bedtime screen, leaves by itself after ${p(it, "hours").ifEmpty { "9" }} hours" },
+
+        ActionSpec(
+            "BEDTIME_END", "End the Bedtime screen", emptyList()
+        ) { "End the Bedtime screen" },
+
+        ActionSpec(
             "RINGER", "Ringer mode",
             listOf(Field("mode", "Mode", FieldKind.CHOICE, default = "vibrate",
                 options = listOf("normal" to "Sound", "vibrate" to "Vibrate", "silent" to "Silent"),
@@ -364,7 +373,7 @@ object Specs {
         "Sound and Do Not Disturb" to listOf("RINGER", "DND", "MEDIA_VOLUME", "MEDIA_CONTROL"),
         "Screen and device" to listOf("BRIGHTNESS", "SCREEN_TIMEOUT", "AUTO_ROTATE", "TORCH", "LOCK_SCREEN", "SETTINGS_PANEL"),
         "Apps, links and places" to listOf("LAUNCH_APP", "OPEN_URL", "DIRECTIONS"),
-        "Focus and time" to listOf("POMODORO", "ENSURE_ALARM", "CALENDAR_BRIEF", "TIMER", "ALARM", "WAIT"),
+        "Focus and time" to listOf("BEDTIME_START", "BEDTIME_END", "POMODORO", "ENSURE_ALARM", "CALENDAR_BRIEF", "TIMER", "ALARM", "WAIT"),
         "Feedback and notes" to listOf("NOTIFY", "TOAST", "SPEAK", "VIBRATE", "CLIPBOARD", "LOG_ENTRY"),
         "Other tags" to listOf("MENU", "RUN_MACRO")
     )
@@ -377,6 +386,8 @@ object Specs {
         "SMS" to "Texts a number, or opens a ready-to-send message",
         "CALL" to "Phones a number, or opens it in the dialer",
         "RINGER" to "Sound, vibrate or silent",
+        "BEDTIME_START" to "Shows a dark, minimal clock screen with your alarm and a few pinned apps, and keeps you on it until you tap your tag again",
+        "BEDTIME_END" to "Closes the Bedtime screen. Use it in the tap-again steps",
         "DND" to "Priority only, alarms only, total silence, or off",
         "MEDIA_VOLUME" to "Media, ringtone, notification, alarm or call volume",
         "MEDIA_CONTROL" to "Play, pause, next or previous track",

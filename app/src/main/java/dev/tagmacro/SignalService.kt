@@ -166,11 +166,24 @@ class SignalService : AccessibilityService() {
     /** Re-applies the package filter after the Signal or WhatsApp package setting changes. */
     fun refreshPackageFilter() {
         val info = serviceInfo ?: return
-        info.packageNames = watchedPackages()
+        info.packageNames = if (Bedtime.isActive(this)) null else watchedPackages()
         serviceInfo = info
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        // Bedtime lock: anything that comes to the front and isn't allowed is sent back to the Bedtime screen.
+        if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && Bedtime.isActive(this)) {
+            val pkg = event.packageName?.toString()
+            if (pkg != null && pkg !in Bedtime.allowedPackages(this)) {
+                runCatching {
+                    startActivity(
+                        Intent(this, BedtimeActivity::class.java)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+                    )
+                }
+            }
+            return
+        }
         if (job != null) schedule(80)
         if (captureRequested) {
             val root = rootInActiveWindow ?: return

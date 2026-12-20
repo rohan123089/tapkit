@@ -81,6 +81,15 @@
             </intent-filter>
         </activity>
 
+        <!-- The dark Bedtime screen. -->
+        <activity
+            android:name=".BedtimeActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:showWhenLocked="true"
+            android:theme="@style/BedtimeTheme" />
+
         <!-- Invisible. Receives tags carrying this app's trigger record, and home screen shortcuts. -->
         <activity
             android:name=".TriggerActivity"

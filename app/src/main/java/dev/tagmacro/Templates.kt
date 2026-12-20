@@ -31,9 +31,11 @@ object Templates {
                     act("ENSURE_ALARM", "time" to "07:00", "label" to "Wake up"),
                     act("RINGER", "mode" to "silent"),
                     act("DND", "mode" to "alarms"),
-                    act("TOAST", "text" to "Goodnight")
+                    act("TOAST", "text" to "Goodnight"),
+                    act("BEDTIME_START", "hours" to "9")
                 ),
                 off = listOf(
+                    act("BEDTIME_END"),
                     act("DND", "mode" to "off"),
                     act("RINGER", "mode" to "normal"),
                     act("TOAST", "text" to "Good morning")

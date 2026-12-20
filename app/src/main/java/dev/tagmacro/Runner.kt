@@ -69,7 +69,7 @@ object Runner {
     private const val MAX_DEPTH = 5
 
     /** Actions that work by opening another app's screen. */
-    private val LAUNCH_ACTIONS = setOf("LAUNCH_APP", "OPEN_URL", "ALARM", "ENSURE_ALARM", "TIMER", "SETTINGS_PANEL", "CALL", "DIRECTIONS", "SMS")
+    private val LAUNCH_ACTIONS = setOf("LAUNCH_APP", "OPEN_URL", "ALARM", "ENSURE_ALARM", "TIMER", "SETTINGS_PANEL", "CALL", "DIRECTIONS", "SMS", "BEDTIME_START")
 
     private const val NEED_WRITE_SETTINGS =
         "Needs \"Modify system settings\" permission (Settings tab)"
@@ -520,6 +520,16 @@ object Runner {
                 } catch (e: SecurityException) {
                     "Android refused: this change needs Do Not Disturb access (Settings tab)"
                 }
+            }
+
+            "BEDTIME_START" -> {
+                Bedtime.start(ctx, num("hours", 9.0))
+                null
+            }
+
+            "BEDTIME_END" -> {
+                Bedtime.end(ctx)
+                null
             }
 
             "RINGER" -> {
