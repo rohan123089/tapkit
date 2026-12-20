@@ -5,7 +5,10 @@ import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.accessibilityservice.GestureDescription
+import android.graphics.Path
 import android.graphics.Rect
+import android.os.SystemClock
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -34,6 +37,8 @@ class SignalService : AccessibilityService() {
     companion object {
         @Volatile var instance: SignalService? = null
         @Volatile var captureRequested = false
+        /** True while Tapkit is pressing a button in another app for you (see [tapInApp]). */
+        @Volatile var automation = false
         @Volatile var lastCapture: String = ""
 
         fun isEnabled(ctx: Context): Boolean {
@@ -166,7 +171,7 @@ class SignalService : AccessibilityService() {
     /** Re-applies the package filter after the Signal or WhatsApp package setting changes. */
     fun refreshPackageFilter() {
         val info = serviceInfo ?: return
-        info.packageNames = if (Bedtime.isActive(this)) null else watchedPackages()
+        info.packageNames = if (Bedtime.isActive(this) || automation) null else watchedPackages()
         serviceInfo = info
     }
 
@@ -189,6 +194,76 @@ class SignalService : AccessibilityService() {
             val root = rootInActiveWindow ?: return
             if (root.packageName?.toString() in watchedPackages()) capture(root)
         }
+    }
+
+    /**
+     * Opens [pkg], presses the button whose text matches one of [labels] (or taps the screen at
+     * [fx],[fy] as a fraction of the display if no such button is found), then returns to Bedtime.
+     * Runs once per call, only when you ask for it, and reads nothing else on screen.
+     */
+    fun tapInApp(pkg: String, labels: List<String>, fx: Float, fy: Float, backToBedtime: Boolean): String? {
+        val launch = packageManager.getLaunchIntentForPackage(pkg) ?: return "That app isn't installed"
+        automation = true
+        refreshPackageFilter()
+        Bedtime.allowAlso(pkg)
+        startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        val t0 = SystemClock.uptimeMillis()
+        var tapped = false
+        val step = object : Runnable {
+            override fun run() {
+                val elapsed = SystemClock.uptimeMillis() - t0
+                if (!tapped) {
+                    val root = rootInActiveWindow
+                    if (root != null && root.packageName?.toString() == pkg && elapsed > 1200) {
+                        val hit = labels.firstNotNullOfOrNull { l ->
+                            root.findAccessibilityNodeInfosByText(l)?.firstOrNull { it.isVisibleToUser }
+                        }
+                        if (hit != null && pressUp(hit)) {
+                            tapped = true
+                        } else if (elapsed > 3500) {
+                            val dm = resources.displayMetrics
+                            val path = Path().apply { moveTo(fx * dm.widthPixels, fy * dm.heightPixels) }
+                            dispatchGesture(
+                                GestureDescription.Builder()
+                                    .addStroke(GestureDescription.StrokeDescription(path, 0, 60)).build(),
+                                null, null
+                            )
+                            tapped = true
+                        }
+                    }
+                    if (!tapped && elapsed > 9000) tapped = true
+                }
+                if (!tapped) {
+                    Runner.main.postDelayed(this, 300)
+                    return
+                }
+                Runner.main.postDelayed({
+                    automation = false
+                    refreshPackageFilter()
+                    if (backToBedtime && Bedtime.isActive(this@SignalService)) {
+                        runCatching {
+                            startActivity(
+                                Intent(this@SignalService, BedtimeActivity::class.java)
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+                            )
+                        }
+                    }
+                }, 1800)
+            }
+        }
+        Runner.main.postDelayed(step, 600)
+        return null
+    }
+
+    private fun pressUp(node: AccessibilityNodeInfo): Boolean {
+        var n: AccessibilityNodeInfo? = node
+        var depth = 0
+        while (n != null && depth < 6) {
+            if (n.isClickable && n.isEnabled) return n.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            n = n.parent
+            depth++
+        }
+        return false
     }
 
     override fun onInterrupt() {}

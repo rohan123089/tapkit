@@ -106,6 +106,13 @@ class BedtimeActivity : Activity() {
         super.onPause()
     }
 
+    private fun findAppByLabel(label: String): String? {
+        val q = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        return packageManager.queryIntentActivities(q, 0)
+            .firstOrNull { it.loadLabel(packageManager).toString().lowercase().startsWith(label) }
+            ?.activityInfo?.packageName
+    }
+
     private fun goMorning() {
         Bedtime.morningDone(this)
         startActivity(Intent(this, MorningActivity::class.java))
@@ -175,6 +182,16 @@ class BedtimeActivity : Activity() {
             clock.format12Hour = if (h24) "HH:mm" else "h:mm"
             clock.format24Hour = if (h24) "HH:mm" else "h:mm"
         })
+        // Avrora: start the sleep ritual without having to open and tap through the app
+        val avrora = findAppByLabel("avrora")
+        if (avrora != null) {
+            tools.addView(pill("Start ritual") {
+                val err = SignalService.instance?.tapInApp(
+                    avrora, listOf("Start my sleep ritual", "sleep ritual", "Play"), 0.5f, 0.385f, true
+                ) ?: "Turn on Tapkit's accessibility service first"
+                if (err != null) lockLine.text = err
+            })
+        }
         col.addView(tools, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         // Pinned apps
