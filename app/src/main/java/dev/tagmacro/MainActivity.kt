@@ -470,6 +470,21 @@ class MainActivity : Activity() {
                 layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
                     .apply { topMargin = ui.dp(20) }
             })
+            start.addView(ui.note("Or start from a popular one:").apply { setPadding(0, ui.dp(18), 0, 0) })
+            for (title in listOf("Goodnight", "Study mode", "Pomodoro")) {
+                val t = Templates.all.firstOrNull { it.title.startsWith(title) } ?: continue
+                start.addView(ui.iconTextButton(t.icon, t.title.substringBefore(" (")) {
+                    val built = t.build()
+                    val needsApp = built.actions.firstOrNull { it.type == "LAUNCH_APP" && it.params["package"].isNullOrEmpty() }
+                    if (needsApp != null) {
+                        toast("Pick the app to open for focus time")
+                        pickApp { pkg, _ -> needsApp.params["package"] = pkg; openEditor(built, isNew = true) }
+                    } else openEditor(built, isNew = true)
+                }.apply {
+                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                        .apply { topMargin = ui.dp(8) }
+                })
+            }
             col.addView(start)
         } else {
             val on = macros.count { it.enabled }

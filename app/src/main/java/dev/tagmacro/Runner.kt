@@ -79,6 +79,10 @@ object Runner {
         onFinished: (() -> Unit)? = null
     ) {
         val app = ctx.applicationContext
+        runCatching {
+            val v = app.getSystemService(android.os.Vibrator::class.java)
+            if (v != null && v.hasVibrator()) v.vibrate(android.os.VibrationEffect.createOneShot(45, android.os.VibrationEffect.DEFAULT_AMPLITUDE))
+        }
         val ahead = runs.firstOrNull()
         if (ahead != null) toast(app, "${macro.name} will run after ${ahead.name} finishes. You can stop that on the My tags tab.")
         enqueue(app, Run(macro.name, setOf(macro.id)), source, tagUid, mutableListOf(), false, onFinished) { lines ->

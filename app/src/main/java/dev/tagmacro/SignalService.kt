@@ -209,6 +209,7 @@ class SignalService : AccessibilityService() {
         startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         val t0 = SystemClock.uptimeMillis()
         var tapped = false
+        var missed = false
         val step = object : Runnable {
             override fun run() {
                 val elapsed = SystemClock.uptimeMillis() - t0
@@ -231,7 +232,11 @@ class SignalService : AccessibilityService() {
                             tapped = true
                         }
                     }
-                    if (!tapped && elapsed > 9000) tapped = true
+                    if (!tapped && elapsed > 9000) {
+                        tapped = true
+                        missed = true
+                        Runner.toast(this@SignalService, "Couldn't find the start button. The app is open, tap it yourself")
+                    }
                 }
                 if (!tapped) {
                     Runner.main.postDelayed(this, 300)
@@ -240,7 +245,7 @@ class SignalService : AccessibilityService() {
                 Runner.main.postDelayed({
                     automation = false
                     refreshPackageFilter()
-                    if (backToBedtime && Bedtime.isActive(this@SignalService)) {
+                    if (backToBedtime && !missed && Bedtime.isActive(this@SignalService)) {
                         runCatching {
                             startActivity(
                                 Intent(this@SignalService, BedtimeActivity::class.java)
