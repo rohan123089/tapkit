@@ -72,6 +72,7 @@ class MorningActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        @Suppress("DEPRECATION") overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         window.statusBarColor = Color.rgb(0x10, 0x0F, 0x0D)
         window.navigationBarColor = Color.rgb(0x10, 0x0F, 0x0D)

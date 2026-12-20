@@ -35,6 +35,13 @@ android {
     }
 
     signingConfigs {
+        // Fixed key so every CI build is signed the same and installs as an update.
+        create("tapkitDebug") {
+            storeFile = file("tapkit-debug.jks")
+            storePassword = "tapkit123"
+            keyAlias = "tapkit"
+            keyPassword = "tapkit123"
+        }
         val store = signingValue("storeFile", "TAGMACRO_KEYSTORE")
         if (store != null) {
             create("release") {
@@ -47,6 +54,9 @@ android {
     }
 
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("tapkitDebug")
+        }
         release {
             isMinifyEnabled = false
             signingConfig = signingConfigs.findByName("release")

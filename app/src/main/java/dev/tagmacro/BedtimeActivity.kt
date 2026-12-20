@@ -69,6 +69,7 @@ class BedtimeActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        @Suppress("DEPRECATION") overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
         if (!Bedtime.isActive(this)) {
             if (Bedtime.morningPending(this)) goMorning() else finish()
             return
@@ -117,6 +118,7 @@ class BedtimeActivity : Activity() {
         Bedtime.morningDone(this)
         startActivity(Intent(this, MorningActivity::class.java))
         finish()
+        @Suppress("DEPRECATION") overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
     }
 
     private fun hideBars() {
