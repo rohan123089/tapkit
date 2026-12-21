@@ -168,15 +168,15 @@ class Ui(val ctx: Context) {
     }
 
     /** An outlined surface card. */
-    fun card(): LinearLayout = column(16, 6).apply {
-        background = rounded(p.surface, 10f, p.outline, 1)
-        layoutParams = lp().apply { topMargin = dp(12) }
+    fun card(): LinearLayout = column(22, 12).apply {
+        background = rounded(p.surface, 16f, p.outline, 1)
+        layoutParams = lp().apply { topMargin = dp(18) }
     }
 
     /** A card with a title (and optional subtitle) at the top. */
     fun sectionCard(title: String, subtitle: String? = null): LinearLayout = card().apply {
         addView(text(title, 20f).apply { typeface = serif; layoutParams = lp() })
-        if (subtitle != null) addView(note(subtitle))
+        // Subtitles are left out on purpose: fewer words, more room.
     }
 
     fun weighted(v: View): View = v.apply {

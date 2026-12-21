@@ -430,7 +430,7 @@ class MainActivity : Activity() {
 
     private fun macrosScreen(): View {
         val p = ui.p
-        val col = ui.column(16)
+        val col = ui.column(24, 14)
         val macros = Store.macros()
 
         val messagingTypes = setOf("SIGNAL", "WHATSAPP", "WHATSAPP_LIVE", "LOCK_SCREEN")
@@ -485,21 +485,6 @@ class MainActivity : Activity() {
                 gravity = Gravity.CENTER
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             })
-            start.addView(ui.note("Each tag does a few things on your phone when you tap it, like Goodnight or Study mode.").apply { gravity = Gravity.CENTER })
-            val steps = listOf(
-                "Pick what the tag should do, like Goodnight or Study.",
-                "Check the details, then tap Save and write to a tag.",
-                "Hold a blank NFC sticker to the back of your phone.",
-                "Done. Tap the sticker any time to use it."
-            )
-            steps.forEachIndexed { i, step ->
-                val r = ui.row(ui.badge("${i + 1}"), ui.text(step, 14f).apply {
-                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = ui.dp(4) }
-                })
-                r.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-                    .apply { topMargin = ui.dp(if (i == 0) 16 else 10) }
-                start.addView(r)
-            }
             start.addView(ui.iconTextButton("plus", "Set up your first tag", primary = true) { chooseTemplate() }.apply {
                 layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
                     .apply { topMargin = ui.dp(20) }
@@ -624,7 +609,7 @@ class MainActivity : Activity() {
 
     private fun editorScreen(m: Macro): View {
         val p = ui.p
-        val col = ui.column(16)
+        val col = ui.column(24, 14)
         val pages = LinkedHashMap<String, View>()
 
         // Step 1: name
@@ -714,8 +699,8 @@ class MainActivity : Activity() {
         val what = ui.sectionCard("Taps", "Pick how many taps this tag uses.")
         what.addView(ui.choiceCards(
             listOf(
-                Triple("ONE", "Same thing every tap", "Each tap runs all the steps below. Good for opening a link or an album."),
-                Triple("TWO", "First tap does one thing, tap again does something else", "Like Study on, then Study off. Or Goodnight tonight, then a morning reset.")
+                Triple("ONE", "One tap", "The same thing every time"),
+                Triple("TWO", "Two taps", "First tap does one thing, the next does another")
             ),
             if (m.toggle) "TWO" else "ONE"
         ) {
@@ -724,19 +709,17 @@ class MainActivity : Activity() {
         })
         pages["taps"] = what
         if (m.toggle) {
-            pages["first"] = actionsCard("First tap", "These run top to bottom when you tap the tag.", m.actions)
-            pages["second"] = actionsCard("Second tap", "These run when you tap the same tag again. Add whatever you want, like turning things back on.", m.offActions)
+            pages["first"] = actionsCard("First tap", "", m.actions)
+            pages["second"] = actionsCard("Second tap", "", m.offActions)
         } else {
-            pages["first"] = actionsCard("Steps", "They run in order, top to bottom.", m.actions)
+            pages["first"] = actionsCard("Steps", "", m.actions)
         }
 
         // Step 3: write
         val put = ui.sectionCard("Write it to a tag")
         when (m.trigger) {
             TriggerType.NFC_TOKEN -> {
-                put.addView(ui.note("Hold a blank NFC sticker to the back of your phone when asked. Tapping it later runs this tag."))
-                put.addView(ui.toggle("Let iPhones open this tag too", m.iphone,
-                    "Leave off for a personal tag only your Android phone acts on. Turn on to also let an iPhone open a Tapkit web page.") {
+                put.addView(ui.toggle("Works on iPhones too", m.iphone) {
                     m.iphone = it
                 })
                 put.addView(ui.iconTextButton("write", "Save and write to a tag", primary = true) {
@@ -744,7 +727,6 @@ class MainActivity : Activity() {
                     val msg = NfcTools.triggerMessage(m.token, m.name, packageName, m.iphone)
                     startNfc("Hold the tag you want to use for \"${m.name}\".", { tag -> NfcTools.write(tag, msg) })
                 }.apply { (layoutParams as? LinearLayout.LayoutParams)?.topMargin = ui.dp(12) })
-                put.addView(ui.note("You can write the same tag again later, or write the same one to several stickers."))
             }
             TriggerType.NFC_UID -> put.addView(ui.note("This tag is recognised by its serial number. Set it under More options."))
             TriggerType.MANUAL -> put.addView(ui.note("No tag: run it from the Run button, a home screen shortcut or the widget."))
@@ -836,7 +818,12 @@ class MainActivity : Activity() {
                 else -> "Put it on a tag" to "Last step. Hold a blank sticker to the back of your phone."
             }
             col.addView(wizardHeader(wizStep, steps.size, q, sub))
-            pages[key]?.let { col.addView(it) }
+            pages[key]?.let { page ->
+                (page as? ViewGroup)?.let { if (it.childCount > 0) it.removeViewAt(0) }
+                page.background = null
+                page.setPadding(0, 0, 0, 0)
+                col.addView(page)
+            }
             if (key == "write") {
                 col.addView(moreBtn)
                 if (showAdvanced) col.addView(adv)
@@ -859,9 +846,7 @@ class MainActivity : Activity() {
             }, LinearLayout.LayoutParams(0, ui.dp(5), 1f).apply { if (i > 0) marginStart = ui.dp(6) })
         }
         box.addView(bars)
-        box.addView(ui.note("Step ${step + 1} of $total").apply { setPadding(0, ui.dp(12), 0, 0) })
-        box.addView(ui.text(question, 24f).apply { typeface = ui.serif })
-        box.addView(ui.note(sub))
+        box.addView(ui.text(question, 28f).apply { typeface = ui.serif; setPadding(0, ui.dp(28), 0, ui.dp(6)) })
         return box
     }
 
@@ -1023,11 +1008,9 @@ class MainActivity : Activity() {
         val chevron = { color: Int -> Glyph.view(this, "chevron", color, ui.dp(20)).apply {
             (layoutParams as LinearLayout.LayoutParams).marginEnd = 0
         } }
-        col.addView(ui.note("Pick one. You can change every detail before it is saved."))
         for (t in Templates.all) {
-            val n = t.build().let { it.actions.size + it.offActions.size }
             col.addView(ui.listRow(
-                t.title, "${t.description}\n$n action${if (n == 1) "" else "s"}",
+                t.title.substringBefore(" ("), null,
                 leading = ui.iconBadge(t.icon, p.surfaceVariant, p.primary, 44),
                 trailing = chevron(p.subtle)
             ) {
@@ -1583,7 +1566,7 @@ class MainActivity : Activity() {
 
     private fun tagsScreen(): View {
         val p = ui.p
-        val col = ui.column(16)
+        val col = ui.column(24, 14)
         val adapter = NfcAdapter.getDefaultAdapter(this)
         if (adapter == null) {
             val c = ui.sectionCard("No NFC", "This phone doesn't have NFC, so it can't read or write tags.")
@@ -1966,7 +1949,7 @@ class MainActivity : Activity() {
     // ------------------------------------------------------------------ log tab
 
     private fun logScreen(): View {
-        val col = ui.column(16)
+        val col = ui.column(24, 14)
         col.addView(ui.segmented(listOf("runs" to "Runs", "journal" to "Journal"), logView) {
             logView = it
             render()
@@ -2102,7 +2085,7 @@ class MainActivity : Activity() {
         })
         head.addView(ui.status(if (granted) "Allowed" else "Not allowed", granted))
         card.addView(head)
-        card.addView(ui.note(why))
+        if (!granted) card.addView(ui.note(why))
         card.addView(ui.button(button, primary = false, onClick = open).apply {
             if (granted) {
                 background = ui.pressable(android.graphics.Color.TRANSPARENT, 12f, ui.p.outline, 1)
@@ -2124,7 +2107,6 @@ class MainActivity : Activity() {
         val p = ui.p
         val card = ui.card().apply { background = ui.rounded(p.primaryContainer, 12f) }
         card.addView(ui.title("Bedtime is on"))
-        card.addView(ui.note("Your Bedtime screen is still running. Tap below to get back to it."))
         card.addView(ui.button("Open Bedtime screen", primary = true) {
             startActivity(Intent(this, BedtimeActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
@@ -2135,14 +2117,13 @@ class MainActivity : Activity() {
 
     /** One place to set up and customise the Bedtime and Morning screens. */
     private fun modesScreen(): View {
-        val col = ui.column(16)
+        val col = ui.column(24, 14)
         val s = Store.settings()
         val page = modesPage
         if (page == null && Bedtime.isActive(this)) col.addView(bedtimeBanner())
         if (page != null) {
             col.addView(ui.textButton("‹  Back to Modes") { modesPage = null; render() })
         } else {
-            col.addView(ui.note("Bedtime and Morning are full screens. Tap your Goodnight tag to start Bedtime. After your alarm, Morning opens by itself. Set them up here, once."))
         }
 
         // Step 1: the few switches the screens need
@@ -2275,21 +2256,20 @@ class MainActivity : Activity() {
                 } }
                 val (ok, total) = modesSetupStatus()
                 col.addView(ui.listRow(
-                    "Switches", if (ok == total) "All on" else "$ok of $total on. Tap to turn the rest on.",
+                    "Switches", if (ok == total) "All on" else "$ok of $total on",
                     leading = ui.iconBadge("sliders", p.surfaceVariant, p.primary, 44), trailing = chevron()
                 ) { modesPage = "setup"; render() })
                 val bedPinned = Bedtime.pinnedApps().size
                 val ppl = MiniInbox.people().size
                 col.addView(ui.listRow(
-                    "Bedtime screen", "$bedPinned app${if (bedPinned == 1) "" else "s"} pinned, $ppl ${if (ppl == 1) "person" else "people"} can message you",
+                    "Bedtime screen", "$bedPinned app${if (bedPinned == 1) "" else "s"}, $ppl ${if (ppl == 1) "person" else "people"}",
                     leading = ui.iconBadge("moon", p.surfaceVariant, p.primary, 44), trailing = chevron()
                 ) { modesPage = "bed"; render() })
                 val mornPinned = s.morningApps.split(',').count { it.isNotBlank() }
                 col.addView(ui.listRow(
-                    "Morning screen", "$mornPinned app${if (mornPinned == 1) "" else "s"} pinned, shows your calendar and music",
+                    "Morning screen", "$mornPinned app${if (mornPinned == 1) "" else "s"}",
                     leading = ui.iconBadge("sun", p.surfaceVariant, p.primary, 44), trailing = chevron()
                 ) { modesPage = "morn"; render() })
-                col.addView(ui.note("Try them any time from inside each page."))
             }
         }
         return col
@@ -2311,7 +2291,7 @@ class MainActivity : Activity() {
 
     private fun settingsScreen(): View {
         val p = ui.p
-        val col = ui.column(16)
+        val col = ui.column(24, 14)
         val s = Store.settings()
         fun save() {
             Store.saveSettings(s)
