@@ -1,6 +1,11 @@
 package dev.tagmacro
 
 import android.app.AlarmManager
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.pm.PackageManager
 import android.content.Context
 import android.content.Intent
 import android.view.inputmethod.InputMethodManager
@@ -12,6 +17,30 @@ import android.view.inputmethod.InputMethodManager
  */
 object Bedtime {
     private const val PREFS = "bedtime"
+    private const val NOTE_ID = 7301
+    private const val CHANNEL = "bedtime"
+
+    /** A quiet, ongoing notification: the way back to the Bedtime screen from anywhere. */
+    fun showReturn(ctx: Context) {
+        runCatching {
+            if (ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+            val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
+            nm.createNotificationChannel(NotificationChannel(CHANNEL, "Bedtime", NotificationManager.IMPORTANCE_LOW))
+            val open = PendingIntent.getActivity(
+                ctx, 0,
+                Intent(ctx, BedtimeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val n = Notification.Builder(ctx, CHANNEL)
+                .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+                .setContentTitle("Bedtime is on")
+                .setContentText("Tap to go back to the Bedtime screen")
+                .setOngoing(true)
+                .setContentIntent(open)
+                .build()
+            nm.notify(NOTE_ID, n)
+        }
+    }
 
     /** Apps opened from the Bedtime screen itself (for example the clock app) until it ends. */
     private val extraAllowed = mutableSetOf<String>()
@@ -61,6 +90,7 @@ object Bedtime {
             .putBoolean("morningPending", false).apply()
         synchronized(extraAllowed) { extraAllowed.clear() }
         SignalService.instance?.refreshPackageFilter()
+        showReturn(app)
         app.startActivity(
             Intent(app, BedtimeActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
@@ -70,6 +100,7 @@ object Bedtime {
     fun end(ctx: Context) {
         val app = ctx.applicationContext
         prefs(app).edit().putBoolean("active", false).apply()
+        runCatching { app.getSystemService(NotificationManager::class.java)?.cancel(NOTE_ID) }
         synchronized(extraAllowed) { extraAllowed.clear() }
         SignalService.instance?.refreshPackageFilter()
     }

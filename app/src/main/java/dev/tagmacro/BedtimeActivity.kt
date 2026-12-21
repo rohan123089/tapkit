@@ -194,6 +194,10 @@ class BedtimeActivity : Activity() {
                 if (err != null) lockLine.text = err
             })
         }
+        tools.addView(pill("Customize") {
+            MainActivity.requestedTab = "MODES"
+            startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        })
         col.addView(tools, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         // Pinned apps
@@ -323,6 +327,7 @@ class BedtimeActivity : Activity() {
         } else {
             "No alarm set. Tap to set one"
         }
+        NotifService.instance?.rescan()
         refreshMessages()
         refreshMedia()
         lockLine.text = when {
@@ -340,7 +345,7 @@ class BedtimeActivity : Activity() {
         val lines = MiniInbox.people().mapNotNull { MiniInbox.chat(it) }.flatMap { c ->
             c.msgs.takeLast(3).map { m -> (if (m.mine) "You" else c.person) + ":  " + m.text }
         }
-        view.text = if (lines.isEmpty()) "No new messages from your people." else lines.joinToString("\n")
+        view.text = if (lines.isEmpty()) "No unread messages from your people. Only unread WhatsApp messages can show here." else lines.joinToString("\n")
     }
 
     private fun sendReply() {

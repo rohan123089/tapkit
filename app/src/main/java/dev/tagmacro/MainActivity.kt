@@ -54,16 +54,18 @@ import java.util.Date
 class MainActivity : Activity() {
 
     private enum class Tab(val label: String, val icon: String) {
-        MACROS("My tags", "bolt"), TAGS("Other tags", "tag"), LOG("History", "clock"), SETTINGS("Settings", "sliders")
+        MACROS("My tags", "bolt"), MODES("Modes", "moon"), TAGS("Other tags", "tag"), LOG("History", "clock"), SETTINGS("Settings", "sliders")
     }
 
-    private companion object {
-        const val REQ_EXPORT = 41
-        const val REQ_IMPORT = 42
-        const val REQ_CONTACT = 43
-        const val REQ_LOCATION = 44
-        const val REQ_EXPORT_CSV = 45
-        const val REQ_PERMS = 46
+    companion object {
+        /** Set by other screens (for example Bedtime) to open Tapkit on a given tab. */
+        @Volatile var requestedTab: String? = null
+        private const val REQ_EXPORT = 41
+        private const val REQ_IMPORT = 42
+        private const val REQ_CONTACT = 43
+        private const val REQ_LOCATION = 44
+        private const val REQ_EXPORT_CSV = 45
+        private const val REQ_PERMS = 46
     }
 
     private lateinit var ui: Ui
@@ -190,6 +192,11 @@ class MainActivity : Activity() {
         updateReaderMode()
         Waits.rescheduleAll(this) // picks up exact timing if it was just allowed
         Runner.onRunsChanged = { if (editing == null && (tab == Tab.MACROS || tab == Tab.LOG)) render() }
+        requestedTab?.let { name ->
+            requestedTab = null
+            runCatching { tab = Tab.valueOf(name) }
+            editing = null
+        }
         render() // refresh permission status after returning from system settings
     }
 
@@ -225,6 +232,7 @@ class MainActivity : Activity() {
         val body: View = when {
             m != null -> editorScreen(m)
             tab == Tab.MACROS -> macrosScreen()
+            tab == Tab.MODES -> modesScreen()
             tab == Tab.TAGS -> tagsScreen()
             tab == Tab.LOG -> logScreen()
             else -> settingsScreen()
@@ -442,6 +450,8 @@ class MainActivity : Activity() {
             col.addView(waiting)
         }
 
+        if (Bedtime.isActive(this)) col.addView(bedtimeBanner())
+
         if (macros.isEmpty()) {
             val start = ui.card().apply { gravity = Gravity.CENTER_HORIZONTAL }
             start.addView(ui.iconBadge("tag", sizeDp = 64).apply {
@@ -645,7 +655,7 @@ class MainActivity : Activity() {
         adv.addView(trig)
 
         // Tap behaviour: every tap runs the actions, or taps alternate ON / OFF
-        val tap = ui.sectionCard("Tap again to undo", "Only matters if undo is switched on in step 2.")
+        val tap = ui.sectionCard("Two-tap options", "Only matters if the tag uses a first tap and a second tap.")
         if (m.toggle) {
             tap.addView(ui.label("Treat as OFF again after (hours, 0 = never)"))
             tap.addView(ui.edit(m.toggleResetHours.toString(), "0", number = true) {
@@ -676,16 +686,21 @@ class MainActivity : Activity() {
                 .apply { (layoutParams as? LinearLayout.LayoutParams)?.topMargin = ui.dp(12) })
             return card
         }
-        val what = ui.sectionCard("2  What should happen?", "Tap a step to change it, or add more.")
-        what.addView(ui.toggle("Tap again to undo", m.toggle,
-            "First tap does the steps below. Tap the tag again and it undoes them. Good for Study mode and Goodnight.") {
-            m.toggle = it
+        val what = ui.sectionCard("2  What should happen?", "Pick how many taps this tag uses.")
+        what.addView(ui.choiceCards(
+            listOf(
+                Triple("ONE", "Same thing every tap", "Each tap runs all the steps below. Good for opening a link or an album."),
+                Triple("TWO", "First tap does one thing, tap again does something else", "Like Study on, then Study off. Or Goodnight tonight, then a morning reset.")
+            ),
+            if (m.toggle) "TWO" else "ONE"
+        ) {
+            m.toggle = it == "TWO"
             render()
         })
         col.addView(what)
         if (m.toggle) {
-            col.addView(actionsCard("First tap", "These run top to bottom.", m.actions))
-            col.addView(actionsCard("Tap again", "These run when you tap the tag a second time. Leave empty to just stop timers.", m.offActions))
+            col.addView(actionsCard("First tap", "These run top to bottom when you tap the tag.", m.actions))
+            col.addView(actionsCard("Second tap", "These run when you tap the same tag again. Add whatever you want, like turning things back on.", m.offActions))
         } else {
             col.addView(actionsCard("Steps", "They run in order, top to bottom.", m.actions))
         }
@@ -2019,6 +2034,149 @@ class MainActivity : Activity() {
         }
     }
 
+
+    private fun bedtimeBanner(): View {
+        val p = ui.p
+        val card = ui.card().apply { background = ui.rounded(p.primaryContainer, 12f) }
+        card.addView(ui.title("Bedtime is on"))
+        card.addView(ui.note("Your Bedtime screen is still running. Tap below to get back to it."))
+        card.addView(ui.button("Open Bedtime screen", primary = true) {
+            startActivity(Intent(this, BedtimeActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+        })
+        card.addView(ui.textButton("End Bedtime") { Bedtime.end(this); render() })
+        return card
+    }
+
+    /** One place to set up and customise the Bedtime and Morning screens. */
+    private fun modesScreen(): View {
+        val col = ui.column(16)
+        val s = Store.settings()
+        if (Bedtime.isActive(this)) col.addView(bedtimeBanner())
+
+        col.addView(ui.note("Bedtime and Morning are full screens. Tap your Goodnight tag to start Bedtime. After your alarm, Morning opens by itself. Set them up here, once."))
+
+        // Step 1: the few switches the screens need
+        val setup = ui.sectionCard("1  Turn these on", "Each one unlocks part of the screens. Allowed ones are done.")
+        val a11yOn = SignalService.isEnabled(this)
+        permissionBlock(setup, "Lock the screen", a11yOn,
+            "Keeps you on the Bedtime screen, and lets the Start ritual button press play for you.",
+            "Open accessibility settings", first = true,
+            extra = { c ->
+                if (!a11yOn) {
+                    c.addView(ui.note("If the switch is greyed out: open App info, tap the ⋮ menu, choose \"Allow restricted settings\", then try again."))
+                    c.addView(ui.textButton("Open App info") {
+                        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+                    })
+                }
+            }
+        ) { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        permissionBlock(setup, "Messages and music", NotifService.isEnabled(this),
+            "Shows messages from your people and what is playing, with controls.",
+            "Allow notification access"
+        ) { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+        val nm = getSystemService(NotificationManager::class.java)
+        permissionBlock(setup, "Silence everyone else", nm?.isNotificationPolicyAccessGranted == true,
+            "Needed for Do Not Disturb and the silent ringer.",
+            "Open Do Not Disturb access"
+        ) { startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) }
+        permissionBlock(setup, "Open apps from tags", Settings.canDrawOverlays(this),
+            "Lets a tag open several apps in a row without Android blocking them.",
+            "Open \"Display over other apps\""
+        ) { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.fromParts("package", packageName, null))) }
+        val calOk = checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
+        permissionBlock(setup, "Today's calendar", calOk,
+            "Shows your events on the Morning screen and in the Goodnight briefing.",
+            if (calOk) "Manage in App info" else "Allow"
+        ) {
+            if (calOk) startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+            else requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR), REQ_PERMS)
+        }
+        if (Build.VERSION.SDK_INT >= 33) {
+            val nOk = checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+            permissionBlock(setup, "Way back to Bedtime", nOk,
+                "Shows a small \"Bedtime is on\" notification you can tap to return to the screen.",
+                if (nOk) "Manage in App info" else "Allow"
+            ) {
+                if (nOk) startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+                else requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_PERMS)
+            }
+        }
+        col.addView(setup)
+
+        // Bedtime screen
+        val bed = ui.sectionCard("2  Bedtime screen", "Choose what shows on it. Apps you pin are the only ones you can open until you leave.")
+        val pinned = Bedtime.pinnedApps()
+        if (pinned.isEmpty()) bed.addView(ui.note("No apps pinned yet."))
+        for (pkg in pinned) {
+            val label = runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
+            bed.addView(ui.row(
+                ui.weighted(ui.text(label, 15f)),
+                ui.textButton("Remove") {
+                    s.bedtimeApps = pinned.filter { it != pkg }.joinToString(",")
+                    Store.saveSettings(s)
+                    render()
+                }
+            ))
+        }
+        if (pinned.size < 5) {
+            bed.addView(ui.iconTextButton("plus", "Pin an app") {
+                pickApp { _, pkg ->
+                    s.bedtimeApps = (pinned + pkg).distinct().joinToString(",")
+                    Store.saveSettings(s)
+                    render()
+                }
+            })
+        }
+        bed.addView(ui.label("People who can message you (WhatsApp contact names, comma separated)"))
+        bed.addView(ui.edit(s.bedtimePeople, "For example: Kiana") { s.bedtimePeople = it; Store.saveSettings(s) })
+        bed.addView(ui.note(if (NotifService.isEnabled(this)) "Notification access is on. Messages and music show on the Bedtime screen."
+            else "Turn on notification access so messages from these people and your music show on the Bedtime screen."))
+        if (!NotifService.isEnabled(this)) {
+            bed.addView(ui.iconTextButton("bell", "Allow notification access") {
+                startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            })
+        }
+        bed.addView(ui.note("You can reply to a person once they have messaged you. Do Not Disturb keeps everyone else quiet."))
+        bed.addView(ui.note("Incoming calls always get through."))
+        bed.addView(ui.iconTextButton("moon", "Try it for an hour", primary = true) { Bedtime.start(this, 1.0) })
+        col.addView(bed)
+
+        // Morning screen
+        val morn = ui.sectionCard("3  Morning screen", "Shows after your alarm: today's calendar, music and a few apps. No social media.")
+        val mApps = s.morningApps.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+        if (mApps.isEmpty()) morn.addView(ui.note("No apps pinned yet."))
+        for (pkg in mApps) {
+            val label = runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
+            morn.addView(ui.row(
+                ui.weighted(ui.text(label, 15f)),
+                ui.textButton("Remove") {
+                    s.morningApps = mApps.filter { it != pkg }.joinToString(",")
+                    Store.saveSettings(s)
+                    render()
+                }
+            ))
+        }
+        if (mApps.size < 6) {
+            morn.addView(ui.iconTextButton("plus", "Pin an app") {
+                pickApp { _, pkg ->
+                    if (pkg in MorningActivity.SOCIAL) {
+                        toast("Social media apps can't go on the Morning screen")
+                    } else {
+                        s.morningApps = (mApps + pkg).distinct().joinToString(",")
+                        Store.saveSettings(s)
+                        render()
+                    }
+                }
+            })
+        }
+        morn.addView(ui.iconTextButton("sun", "Try it now", primary = true) {
+            startActivity(Intent(this, MorningActivity::class.java))
+        })
+        col.addView(morn)
+        return col
+    }
+
     private fun settingsScreen(): View {
         val p = ui.p
         val col = ui.column(16)
@@ -2087,76 +2245,6 @@ class MainActivity : Activity() {
         runtime("Calendar", "Lets \"Check my calendar\" read tomorrow's events. Nothing leaves the phone.", Manifest.permission.READ_CALENDAR)
         col.addView(perms)
 
-        // Bedtime screen
-        val bed = ui.sectionCard("Bedtime screen", "Apps you can open from the Bedtime screen. Everything else is blocked until you leave.")
-        val pinned = Bedtime.pinnedApps()
-        if (pinned.isEmpty()) bed.addView(ui.note("No apps pinned yet."))
-        for (pkg in pinned) {
-            val label = runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
-            bed.addView(ui.row(
-                ui.weighted(ui.text(label, 15f)),
-                ui.textButton("Remove") {
-                    s.bedtimeApps = pinned.filter { it != pkg }.joinToString(",")
-                    Store.saveSettings(s)
-                    render()
-                }
-            ))
-        }
-        if (pinned.size < 5) {
-            bed.addView(ui.iconTextButton("plus", "Pin an app") {
-                pickApp { _, pkg ->
-                    s.bedtimeApps = (pinned + pkg).distinct().joinToString(",")
-                    Store.saveSettings(s)
-                    render()
-                }
-            })
-        }
-        bed.addView(ui.label("People who can message you (WhatsApp contact names, comma separated)"))
-        bed.addView(ui.edit(s.bedtimePeople, "For example: Kiana") { s.bedtimePeople = it; Store.saveSettings(s) })
-        bed.addView(ui.note(if (NotifService.isEnabled(this)) "Notification access is on. Messages and music show on the Bedtime screen."
-            else "Turn on notification access so messages from these people and your music show on the Bedtime screen."))
-        if (!NotifService.isEnabled(this)) {
-            bed.addView(ui.iconTextButton("bell", "Allow notification access") {
-                startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-            })
-        }
-        bed.addView(ui.note("You can reply to a person once they have messaged you. Do Not Disturb keeps everyone else quiet."))
-        bed.addView(ui.note("To lock the screen, turn on the Tapkit accessibility service in the messaging section below. Incoming calls always get through."))
-        bed.addView(ui.iconTextButton("moon", "Try it for an hour", primary = true) { Bedtime.start(this, 1.0) })
-        col.addView(bed)
-
-        // Morning screen
-        val morn = ui.sectionCard("Morning screen", "Shows after your alarm: today's calendar, music and a few apps. No social media.")
-        val mApps = s.morningApps.split(',').map { it.trim() }.filter { it.isNotEmpty() }
-        if (mApps.isEmpty()) morn.addView(ui.note("No apps pinned yet."))
-        for (pkg in mApps) {
-            val label = runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
-            morn.addView(ui.row(
-                ui.weighted(ui.text(label, 15f)),
-                ui.textButton("Remove") {
-                    s.morningApps = mApps.filter { it != pkg }.joinToString(",")
-                    Store.saveSettings(s)
-                    render()
-                }
-            ))
-        }
-        if (mApps.size < 6) {
-            morn.addView(ui.iconTextButton("plus", "Pin an app") {
-                pickApp { _, pkg ->
-                    if (pkg in MorningActivity.SOCIAL) {
-                        toast("Social media apps can't go on the Morning screen")
-                    } else {
-                        s.morningApps = (mApps + pkg).distinct().joinToString(",")
-                        Store.saveSettings(s)
-                        render()
-                    }
-                }
-            })
-        }
-        morn.addView(ui.iconTextButton("sun", "Try it now", primary = true) {
-            startActivity(Intent(this, MorningActivity::class.java))
-        })
-        col.addView(morn)
 
         // ---- Behaviour
         val behaviour = ui.sectionCard("Behaviour")
