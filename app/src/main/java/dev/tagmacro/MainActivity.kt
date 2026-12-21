@@ -84,6 +84,9 @@ class MainActivity : Activity() {
     private var editing: Macro? = null
     private var editingIsNew = false
     private var showAdvanced = false
+    private var wizStep = 0
+    private var wizBack = false
+    private var modesPage: String? = null
     private var editingSnapshot = ""
     private var scrollView: ScrollView? = null
     private var screenKey = ""
@@ -209,6 +212,7 @@ class MainActivity : Activity() {
     }
 
     private fun switchTab(t: Tab) {
+        if (t != Tab.MODES) modesPage = null
         tab = t
         render()
     }
@@ -218,13 +222,14 @@ class MainActivity : Activity() {
     private fun render() {
         val m = editing
         val p = ui.p
-        val key = if (m != null) "edit-${m.id}" else tab.name
+        val key = if (m != null) "edit-${m.id}-${if (editingIsNew) wizStep else 0}" else if (tab == Tab.MODES) "MODES-$modesPage" else tab.name
         val oldY = if (key == screenKey) scrollView?.scrollY ?: 0 else 0
         val prevKey = screenKey
         screenKey = key
 
         titleView.text = when {
             m != null -> if (editingIsNew) "New tag" else "Edit tag"
+            tab == Tab.MODES && modesPage != null -> when (modesPage) { "setup" -> "Switches"; "bed" -> "Bedtime screen"; else -> "Morning screen" }
             else -> tab.label
         }
         backButton.visibility = if (m != null) View.VISIBLE else View.GONE
@@ -247,6 +252,7 @@ class MainActivity : Activity() {
         scrollView = sv
         if (oldY > 0) sv.post { sv.scrollTo(0, oldY) }
         if (prevKey != key && prevKey != "") enterScreen(sv, body, intoEditor = m != null, fromEditor = prevKey.startsWith("edit-"))
+        wizBack = false
 
         // "New tag" floating button on the Macros tab.
         if (m == null && tab == Tab.MACROS) {
@@ -275,7 +281,23 @@ class MainActivity : Activity() {
 
         // Editor: sticky Test run / Save bar.
         editorBar.removeAllViews()
-        if (m != null) {
+        if (m != null && editingIsNew) {
+            val steps = wizardSteps(m)
+            val last = wizStep >= steps.size - 1
+            editorBar.addView(ui.weighted(ui.textButton(if (wizStep == 0) "Cancel" else "Back") {
+                if (wizStep == 0) handleBack() else { wizBack = true; wizStep--; render() }
+            }))
+            if (!last) {
+                editorBar.addView(ui.weighted(ui.button("Next", primary = true) {
+                    if (wizardCanContinue(m)) { wizBack = false; wizStep++; render() }
+                }))
+            } else {
+                editorBar.addView(ui.weighted(ui.button("Save for later", primary = false) {
+                    if (saveEditing(true)) closeEditor()
+                }))
+            }
+            editorBar.visibility = View.VISIBLE
+        } else if (m != null) {
             editorBar.addView(ui.weighted(ui.iconTextButton("play", "Test run") { testRun(m) }))
             editorBar.addView(ui.weighted(ui.iconTextButton("check", "Save", primary = true) {
                 if (saveEditing(true)) render()
@@ -306,7 +328,7 @@ class MainActivity : Activity() {
         val ease = android.view.animation.DecelerateInterpolator(2f)
         if (intoEditor || fromEditor) {
             sv.alpha = 0f
-            sv.translationX = ui.dp(if (intoEditor) 56 else -40).toFloat()
+            sv.translationX = ui.dp(if (intoEditor && !wizBack) 56 else -40).toFloat()
             sv.animate().alpha(1f).translationX(0f).setDuration(260).setInterpolator(ease).start()
             return
         }
@@ -342,9 +364,9 @@ class MainActivity : Activity() {
 
     private fun updateBackHandling() {
         if (Build.VERSION.SDK_INT >= 33) {
-            val want = editing != null
+            val want = editing != null || (tab == Tab.MODES && modesPage != null)
             if (want && backCallback == null) {
-                val cb = OnBackInvokedCallback { handleBack() }
+                val cb = OnBackInvokedCallback { onBackPressed() }
                 onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, cb)
                 backCallback = cb
             } else if (!want && backCallback != null) {
@@ -359,7 +381,9 @@ class MainActivity : Activity() {
     @Suppress("DEPRECATION")
     @SuppressLint("GestureBackNavigation")
     override fun onBackPressed() {
-        if (editing != null) handleBack() else super.onBackPressed()
+        if (editing != null) handleBack()
+        else if (tab == Tab.MODES && modesPage != null) { modesPage = null; render() }
+        else super.onBackPressed()
     }
 
     private fun handleBack() {
@@ -601,12 +625,13 @@ class MainActivity : Activity() {
     private fun editorScreen(m: Macro): View {
         val p = ui.p
         val col = ui.column(16)
+        val pages = LinkedHashMap<String, View>()
 
         // Step 1: name
         val adv = ui.column(0, 16)
-        val basics = ui.sectionCard("1  Name your tag", "Something you will recognise, like Goodnight or Study.")
+        val basics = ui.sectionCard("Name", "Something you will recognise, like Goodnight or Study.")
         basics.addView(ui.edit(m.name, "For example: Goodnight") { m.name = it })
-        col.addView(basics)
+        pages["name"] = basics
 
         // Trigger
         val trig = ui.sectionCard("How it starts", "Most people leave this as it is.")
@@ -686,7 +711,7 @@ class MainActivity : Activity() {
                 .apply { (layoutParams as? LinearLayout.LayoutParams)?.topMargin = ui.dp(12) })
             return card
         }
-        val what = ui.sectionCard("2  What should happen?", "Pick how many taps this tag uses.")
+        val what = ui.sectionCard("Taps", "Pick how many taps this tag uses.")
         what.addView(ui.choiceCards(
             listOf(
                 Triple("ONE", "Same thing every tap", "Each tap runs all the steps below. Good for opening a link or an album."),
@@ -697,16 +722,16 @@ class MainActivity : Activity() {
             m.toggle = it == "TWO"
             render()
         })
-        col.addView(what)
+        pages["taps"] = what
         if (m.toggle) {
-            col.addView(actionsCard("First tap", "These run top to bottom when you tap the tag.", m.actions))
-            col.addView(actionsCard("Second tap", "These run when you tap the same tag again. Add whatever you want, like turning things back on.", m.offActions))
+            pages["first"] = actionsCard("First tap", "These run top to bottom when you tap the tag.", m.actions)
+            pages["second"] = actionsCard("Second tap", "These run when you tap the same tag again. Add whatever you want, like turning things back on.", m.offActions)
         } else {
-            col.addView(actionsCard("Steps", "They run in order, top to bottom.", m.actions))
+            pages["first"] = actionsCard("Steps", "They run in order, top to bottom.", m.actions)
         }
 
         // Step 3: write
-        val put = ui.sectionCard("3  Put it on a tag")
+        val put = ui.sectionCard("Write it to a tag")
         when (m.trigger) {
             TriggerType.NFC_TOKEN -> {
                 put.addView(ui.note("Hold a blank NFC sticker to the back of your phone when asked. Tapping it later runs this tag."))
@@ -724,11 +749,11 @@ class MainActivity : Activity() {
             TriggerType.NFC_UID -> put.addView(ui.note("This tag is recognised by its serial number. Set it under More options."))
             TriggerType.MANUAL -> put.addView(ui.note("No tag: run it from the Run button, a home screen shortcut or the widget."))
         }
-        col.addView(put)
-        col.addView(ui.iconTextButton("sliders", if (showAdvanced) "Hide more options" else "More options") {
+        pages["write"] = put
+        val moreBtn = ui.iconTextButton("sliders", if (showAdvanced) "Hide more options" else "More options") {
             showAdvanced = !showAdvanced
             render()
-        })
+        }
         if (showAdvanced) {
             adv.addView(ui.toggle("Tag is on", m.enabled, "When off, its tags and shortcuts do nothing.") { m.enabled = it }, 0)
         }
@@ -794,9 +819,68 @@ class MainActivity : Activity() {
             })
         }
         adv.addView(more)
-        if (showAdvanced) col.addView(adv)
+        if (!editingIsNew) {
+            for (k in listOf("name", "taps", "first", "second", "write")) pages[k]?.let { col.addView(it) }
+            col.addView(moreBtn)
+            if (showAdvanced) col.addView(adv)
+        } else {
+            val steps = wizardSteps(m)
+            wizStep = wizStep.coerceIn(0, steps.size - 1)
+            val key = steps[wizStep]
+            val (q, sub) = when (key) {
+                "name" -> "What do you want to call it?" to "Pick a name you will recognise."
+                "taps" -> "How many taps?" to "Most tags use one. Use two for things like on and off."
+                "first" -> if (m.toggle) "What happens on the first tap?" to "Add the steps. They run top to bottom."
+                           else "What should it do?" to "Add the steps. They run top to bottom."
+                "second" -> "What happens on the second tap?" to "These run when you tap the same tag again."
+                else -> "Put it on a tag" to "Last step. Hold a blank sticker to the back of your phone."
+            }
+            col.addView(wizardHeader(wizStep, steps.size, q, sub))
+            pages[key]?.let { col.addView(it) }
+            if (key == "write") {
+                col.addView(moreBtn)
+                if (showAdvanced) col.addView(adv)
+            }
+        }
         col.addView(ui.spacer(16))
         return col
+    }
+
+    private fun wizardSteps(m: Macro): List<String> =
+        listOf("name", "taps", "first") + (if (m.toggle) listOf("second") else emptyList()) + "write"
+
+    private fun wizardHeader(step: Int, total: Int, question: String, sub: String): View {
+        val p = ui.p
+        val box = ui.column(0, 6)
+        val bars = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        for (i in 0 until total) {
+            bars.addView(View(this).apply {
+                background = ui.rounded(if (i <= step) p.primary else p.outline, 3f)
+            }, LinearLayout.LayoutParams(0, ui.dp(5), 1f).apply { if (i > 0) marginStart = ui.dp(6) })
+        }
+        box.addView(bars)
+        box.addView(ui.note("Step ${step + 1} of $total").apply { setPadding(0, ui.dp(12), 0, 0) })
+        box.addView(ui.text(question, 24f).apply { typeface = ui.serif })
+        box.addView(ui.note(sub))
+        return box
+    }
+
+    /** Checks the current wizard page before moving on. Returns true if it is fine to continue. */
+    private fun wizardCanContinue(m: Macro): Boolean {
+        val key = wizardSteps(m)[wizStep.coerceIn(0, wizardSteps(m).size - 1)]
+        when (key) {
+            "name" -> if (m.name.isBlank()) { toast("Give it a name first"); return false }
+            "first" -> {
+                if (m.actions.none { it.enabled }) { toast("Add at least one step"); return false }
+                m.actions.firstOrNull { it.enabled && actionProblem(it) != null }?.let {
+                    toast("${Specs.of(it.type)?.label ?: "A step"} needs setup: ${actionProblem(it)}"); return false
+                }
+            }
+            "second" -> m.offActions.firstOrNull { it.enabled && actionProblem(it) != null }?.let {
+                toast("${Specs.of(it.type)?.label ?: "A step"} needs setup: ${actionProblem(it)}"); return false
+            }
+        }
+        return true
     }
 
     /** One action inside the editor's Actions card. */
@@ -926,6 +1010,7 @@ class MainActivity : Activity() {
         editing = m
         editingIsNew = isNew
         showAdvanced = false
+        wizStep = 0
         editingSnapshot = if (isNew) "" else m.toJson().toString()
         render()
     }
@@ -2052,12 +2137,16 @@ class MainActivity : Activity() {
     private fun modesScreen(): View {
         val col = ui.column(16)
         val s = Store.settings()
-        if (Bedtime.isActive(this)) col.addView(bedtimeBanner())
-
-        col.addView(ui.note("Bedtime and Morning are full screens. Tap your Goodnight tag to start Bedtime. After your alarm, Morning opens by itself. Set them up here, once."))
+        val page = modesPage
+        if (page == null && Bedtime.isActive(this)) col.addView(bedtimeBanner())
+        if (page != null) {
+            col.addView(ui.textButton("‹  Back to Modes") { modesPage = null; render() })
+        } else {
+            col.addView(ui.note("Bedtime and Morning are full screens. Tap your Goodnight tag to start Bedtime. After your alarm, Morning opens by itself. Set them up here, once."))
+        }
 
         // Step 1: the few switches the screens need
-        val setup = ui.sectionCard("1  Turn these on", "Each one unlocks part of the screens. Allowed ones are done.")
+        val setup = ui.sectionCard("Switches", "Each one unlocks part of the screens. Allowed ones are done.")
         val a11yOn = SignalService.isEnabled(this)
         permissionBlock(setup, "Lock the screen", a11yOn,
             "Keeps you on the Bedtime screen, and lets the Start ritual button press play for you.",
@@ -2102,10 +2191,10 @@ class MainActivity : Activity() {
                 else requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_PERMS)
             }
         }
-        col.addView(setup)
+        val setupCard = setup
 
         // Bedtime screen
-        val bed = ui.sectionCard("2  Bedtime screen", "Choose what shows on it. Apps you pin are the only ones you can open until you leave.")
+        val bed = ui.sectionCard("Bedtime screen", "Choose what shows on it. Apps you pin are the only ones you can open until you leave.")
         val pinned = Bedtime.pinnedApps()
         if (pinned.isEmpty()) bed.addView(ui.note("No apps pinned yet."))
         for (pkg in pinned) {
@@ -2140,10 +2229,10 @@ class MainActivity : Activity() {
         bed.addView(ui.note("You can reply to a person once they have messaged you. Do Not Disturb keeps everyone else quiet."))
         bed.addView(ui.note("Incoming calls always get through."))
         bed.addView(ui.iconTextButton("moon", "Try it for an hour", primary = true) { Bedtime.start(this, 1.0) })
-        col.addView(bed)
+        val bedCard = bed
 
         // Morning screen
-        val morn = ui.sectionCard("3  Morning screen", "Shows after your alarm: today's calendar, music and a few apps. No social media.")
+        val morn = ui.sectionCard("Morning screen", "Shows after your alarm: today's calendar, music and a few apps. No social media.")
         val mApps = s.morningApps.split(',').map { it.trim() }.filter { it.isNotEmpty() }
         if (mApps.isEmpty()) morn.addView(ui.note("No apps pinned yet."))
         for (pkg in mApps) {
@@ -2173,8 +2262,51 @@ class MainActivity : Activity() {
         morn.addView(ui.iconTextButton("sun", "Try it now", primary = true) {
             startActivity(Intent(this, MorningActivity::class.java))
         })
-        col.addView(morn)
+        val mornCard = morn
+
+        when (page) {
+            "setup" -> col.addView(setupCard)
+            "bed" -> col.addView(bedCard)
+            "morn" -> col.addView(mornCard)
+            else -> {
+                val p = ui.p
+                val chevron = { Glyph.view(this, "chevron", p.subtle, ui.dp(20)).apply {
+                    (layoutParams as LinearLayout.LayoutParams).marginEnd = 0
+                } }
+                val (ok, total) = modesSetupStatus()
+                col.addView(ui.listRow(
+                    "Switches", if (ok == total) "All on" else "$ok of $total on. Tap to turn the rest on.",
+                    leading = ui.iconBadge("sliders", p.surfaceVariant, p.primary, 44), trailing = chevron()
+                ) { modesPage = "setup"; render() })
+                val bedPinned = Bedtime.pinnedApps().size
+                val ppl = MiniInbox.people().size
+                col.addView(ui.listRow(
+                    "Bedtime screen", "$bedPinned app${if (bedPinned == 1) "" else "s"} pinned, $ppl ${if (ppl == 1) "person" else "people"} can message you",
+                    leading = ui.iconBadge("moon", p.surfaceVariant, p.primary, 44), trailing = chevron()
+                ) { modesPage = "bed"; render() })
+                val mornPinned = s.morningApps.split(',').count { it.isNotBlank() }
+                col.addView(ui.listRow(
+                    "Morning screen", "$mornPinned app${if (mornPinned == 1) "" else "s"} pinned, shows your calendar and music",
+                    leading = ui.iconBadge("sun", p.surfaceVariant, p.primary, 44), trailing = chevron()
+                ) { modesPage = "morn"; render() })
+                col.addView(ui.note("Try them any time from inside each page."))
+            }
+        }
         return col
+    }
+
+    /** How many of the Bedtime/Morning switches are on. */
+    private fun modesSetupStatus(): Pair<Int, Int> {
+        val nm = getSystemService(NotificationManager::class.java)
+        val checks = mutableListOf(
+            SignalService.isEnabled(this),
+            NotifService.isEnabled(this),
+            nm?.isNotificationPolicyAccessGranted == true,
+            Settings.canDrawOverlays(this),
+            checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
+        )
+        if (Build.VERSION.SDK_INT >= 33) checks.add(checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
+        return checks.count { it } to checks.size
     }
 
     private fun settingsScreen(): View {
